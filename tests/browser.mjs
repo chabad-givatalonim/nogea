@@ -1,0 +1,48 @@
+// A small server for this folder and a headless Chrome for the tests.
+import { createReadStream, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.wav': 'audio/wav' };
+
+export function serve(port = 0, extra = {}) {
+  const s = createServer((q, r) => {
+    const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+    let f = extra[path] ?? join(ROOT, normalize(path));
+    try {
+      if (statSync(f).isDirectory()) f = join(f, 'index.html');
+      const size = statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? '');
+      const a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : size - 1;
+      r.writeHead(m ? 206 : 200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream', 'content-length': b - a + 1, 'accept-ranges': 'bytes', 'cache-control': 'no-cache', ...(m && { 'content-range': `bytes ${a}-${b}/${size}` }) });
+      createReadStream(f, { start: a, end: b }).pipe(r);
+    } catch { r.writeHead(404).end('not here'); }
+  });
+  return new Promise(ok => s.listen(port, () => ok({ url: `http://localhost:${s.address().port}/`, close: () => s.close() })));
+}
+
+export async function open({ page: opts = {}, extra } = {}) {
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const server = await serve(0, extra), chrome = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const context = await chrome.newContext(opts), page = await context.newPage();
+  page.on('console', m => (m.type() === 'error' || process.env.LOUD) && console.log('  [page]', m.text().slice(0, 600)));
+  page.on('pageerror', e => console.log('  [page error]', String(e).slice(0, 600)));
+  return { page, context, url: server.url, close: async () => { await chrome.close(); server.close(); } };
+}
+
+// The engine's worker in an empty page, and ask(do, args) that waits for its answer
+export async function worker(b, start = {}) {
+  await b.page.goto(b.url + 'tests/blank.html');
+  return b.page.evaluate(async start => {
+    const w = new Worker('../site/worker.js', { type: 'module' }), wait = new Map();
+    let n = 0;
+    w.onerror = e => console.error('worker: ' + (e.message || 'did not load'));
+    w.onmessage = ({ data: d }) => { const f = wait.get(d.id); if (f) { wait.delete(d.id); 'error' in d ? f[1](new Error(d.error)) : f[0](d.ok); } };
+    window.ask = (what, args) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ id: n, do: what, args }); });
+    return ask('start', start);
+  }, start);
+}
+
+export const report = (name, ok, more = '') => { console.log(`${ok ? '✓' : '✗'} ${name}${more ? '  ' + more : ''}`); if (!ok) process.exitCode = 1; };
