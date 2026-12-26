@@ -20,10 +20,20 @@ const bytes = async path => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
+const parent = path => path.slice(0, path.lastIndexOf('/')) || '/';
 function put(FS, path, data) {
-  FS.mkdirTree(path.slice(0, path.lastIndexOf('/')) || '/');
+  FS.mkdirTree(parent(path));
   FS.writeFile(path, data);
 }
+// A clip as a file of Python or ffmpeg: it stays on the disk, and is read bit by bit when something asks for it
+function lazy(FS, path, blob) {
+  const on = FS.filesystems.WORKERFS;
+  on.reader ??= new FileReaderSync();
+  FS.mkdirTree(parent(path));
+  if (FS.analyzePath(path).exists) FS.unlink(path);
+  on.createNode(FS.lookupPath(parent(path)).node, path.slice(path.lastIndexOf('/') + 1), on.FILE_MODE, 0, blob, new Date(blob.lastModified ?? Date.now()));
+}
+const blobAt = path => { const at = py.FS.analyzePath(path); return at.exists && at.object.contents instanceof Blob ? at.object.contents : null; };
 
 // ---------- ffmpeg ----------
 async function startFFmpeg() {
@@ -46,12 +56,13 @@ function ffmpeg(list) {
     if (was === '-progress') { args.splice(--i, 2); i--; continue; }
     if (a.startsWith('/') && was === '-i') {
       if (!P.analyzePath(a).exists) return { code: 1, out: new Uint8Array(), err: `${a}: No such file or directory` };
-      const node = P.lookupPath(a, { follow: true }).node;
-      F.mkdirTree(a.slice(0, a.lastIndexOf('/')) || '/');
-      F.writeFile(a, node.contents.subarray(0, node.usedBytes), { canOwn: true });          // the same memory, not a second copy
+      const { node } = P.lookupPath(a, { follow: true });
+      F.mkdirTree(parent(a));
+      if (node.contents instanceof Blob) lazy(F, a, node.contents);
+      else F.writeFile(a, node.contents.subarray(0, node.usedBytes), { canOwn: true });     // the same memory, not a second copy
       into.push(a);
     } else if (a.startsWith('/')) {
-      F.mkdirTree(a.slice(0, a.lastIndexOf('/')) || '/');
+      F.mkdirTree(parent(a));
       out.push(a);
     } else if ((a === '-' || a === 'pipe:1') && was !== 'null') args[i] = pipe = '/tmp/pipe.out';
   }
@@ -115,8 +126,15 @@ const DO = {
   listen,
   put: ({ path, data }) => put(py.FS, path, data),
   get: ({ path }) => py.FS.readFile(path),
-  py: ({ code }) => py.runPython(code),                    // these two are for the tests
+  py: ({ code }) => py.runPython(code),                    // from here on: for the tests
   network: ({ f }) => network(f),
+  lazy: ({ path, blob }) => lazy(py.FS, path, blob),
+  async record({ S, paths, sound, kbps, name }) {
+    const V = await import('./video.js'), clips = [], to = await V.output(name);
+    for (const p of paths) clips.push(await V.open(blobAt(p)));
+    await V.record(S, { clips, image: () => null, sound: py.FS.readFile(sound), target: to.target, kbps });
+    return to.done();
+  },
 };
 
 onmessage = async ({ data: { id, do: what, args } }) => {
