@@ -1,0 +1,16 @@
+קבצים של אחרים שמגיעים עם הסקיל:
+
+ear.bin                תמלול עברי: ivrit-ai/zipformer2-66m-streaming-he, מאת יעקב קולני, על הקלטות של ivrit.ai, ברישיון CC BY 4.0
+                       (https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he). שונה: נדחס, ונשארו רק הסימנים שנחוצים לעברית
+engine/lite/pyluach    לוח עברי: pyluach, ברישיון MIT (https://github.com/simlist/pyluach)
+fonts/Rubik.ttf        הגופן Rubik, ברישיון SIL Open Font License (fonts/Rubik-OFL.txt)
+fonts/Heebo.ttf        הגופן Heebo, ברישיון SIL Open Font License (fonts/Heebo-OFL.txt)
+mtcnn.npz              משקולות לאיתור פנים מהחבילה facenet-pytorch, ברישיון MIT (mtcnn-LICENSE.md), בדיוק מופחת
+vocab.txt.gz           רשימת המילים של המודל dictabert-joint מאת Dicta, ברישיון CC BY 4.0 (https://huggingface.co/dicta-il/dictabert-joint), ללא שינוי
+
+logos/                 הלוגואים של המשתמש
+dictionary.json        תיקוני המילים שהמשתמש כבר עשה, כדי שלא יחזרו
+
+pyluach (MIT), Copyright (c) MS List:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

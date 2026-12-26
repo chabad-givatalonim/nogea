@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+# never in this public repository: clips, sound, transcripts, projects
+/work/
+/out/
+*.mov
+*.MOV
