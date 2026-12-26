@@ -2,9 +2,11 @@
 """What a browser has instead of a computer. The engine in source/engine runs here as it is; only the doors it goes out through are
 changed: other programs, threads, the network. Loaded first by worker.js, under the name site_."""
 import concurrent.futures
+import json
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import browser                                    # worker.js
 
@@ -63,3 +65,40 @@ def run(cmd, stdout=None, stderr=None, capture_output=False, check=False, **k):
 
 
 subprocess.run = run
+
+
+# ---------- the transcriber's worker: w_ear.py as it is, and only the network itself in ear.js ----------
+def listen(work):
+    import numpy as np
+    from pyodide.ffi import to_js
+
+    import ear
+    import w_ear
+    W = {q.name: np.frombuffer(q.data.to_bytes(), np.float32).reshape(q.shape.to_py()) for q in browser.decoder()}
+
+    def there(f, x, width):
+        return np.frombuffer(f(to_js(np.ascontiguousarray(x, np.float32).reshape(-1))).to_bytes(), np.float32).reshape(-1, width).copy()
+
+    class Net:
+        def __init__(self, W):
+            pass
+
+        def run(self, f):
+            return there(browser.network, f, 512)
+
+    class Table(np.ndarray):
+        """The decoder's largest table. Its product with a few rows, x @ table.T, is also done in ear.js: numpy is slow at it here."""
+        T = property(lambda self: Turned())
+
+    class Turned:
+        __array_ufunc__ = None
+
+        def __rmatmul__(self, x):
+            return there(browser.table, x, len(vocab))
+    vocab = browser.vocab().to_py()
+    W["h.ow.w"] = W["h.ow.w"].view(Table)
+    ear.load, ear.Net = lambda path: (W, vocab), Net
+    w_ear.resample16 = lambda path: np.fromfile(Path(work) / "voice16.f32", np.float32)          # the engine's worker already made it
+    w_ear.say = lambda stage, value: browser.tell("heard", json.dumps([stage, value]))
+    sys.argv = ["w_ear.py", work]
+    w_ear.main()

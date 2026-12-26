@@ -1,4 +1,5 @@
 // The engine's worker: Python (Pyodide) runs source/engine as it is, and ffmpeg stands behind its subprocess calls.
+// The same file also serves as the transcriber: another worker, with fewer modules and the network of ear.js, that is ended when it is done.
 // A message is {id, do, args}; the answer is {id, ok} or {id, error}. While it works it also sends {tell, ...}.
 import { loadPyodide } from '../lib/pyodide/pyodide.mjs';
 
@@ -8,6 +9,7 @@ const MODULES = ['audio', 'brand', 'builder', 'captions', 'common', 'compose', '
   'learn', 'lexicon', 'media', 'moments', 'music', 'net', 'notes', 'paint', 'people', 'pictures', 'project', 'scenes', 'server', 'services', 'speech', 'stage', 'texts', 'w_ear', 'w_faces'];
 const ENGINE = [...MODULES.map(m => m + '.py'), 'lite/cv2.py', ...['__init__', 'dates', 'gematria', 'hebrewcal', 'parshios', 'utils'].map(m => `lite/pyluach/${m}.py`), 'web/stage.css', 'web/stage.js'];
 const ASSETS = ['fonts/Rubik.ttf', 'fonts/Heebo.ttf', 'logos/nogea.png', 'logos/chabad.png', 'logos/nogea.mp4', 'vocab.txt.gz', 'mtcnn.npz'];
+const LISTEN = ['captions', 'common', 'ear', 'hear', 'hebrew', 'learn', 'lexicon', 'media', 'speech', 'w_ear'].map(m => m + '.py');
 const HOME = '/nogea/source', FOLDERS = { NOGEA_DATA: '/data', NOGEA_SHARED: '/data', NOGEA_RAW: '/raw', NOGEA_OUT: '/out', NOGEA_MUSIC: '/tunes' };
 
 let py = null, core = null;
@@ -69,33 +71,52 @@ function ffmpeg(list) {
   return { code, out: got, err: log.join('\n') };
 }
 
+// ---------- the transcription network ----------
+let net = null;
+async function startEar() {
+  const [{ load }, model] = await Promise.all([import('./ear.js'), bytes('lib/ear/ear.bin')]);
+  net = await load(model);
+}
+// The decoder's own weights, for the Python that searches for words
+const decoder = () => Object.entries(net.W).filter(([k]) => /^[ht]\./.test(k)).map(([name, v]) => ({ name, shape: v.shape, data: v }));
+const network = f => net.run(f), table = x => net.table(x);
+
 // ---------- start ----------
-async function start({ sound = true } = {}) {
-  const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); };
-  const files = Promise.all([...ENGINE.map(f => 'engine/' + f), ...ASSETS.map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
-  const site = bytes('site/site.py'), ff = sound ? startFFmpeg().then(c => { core = c; mark('ffmpeg'); }) : null;
+async function start({ role = 'engine' } = {}) {
+  const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); }, ear = role === 'ear';
+  const files = Promise.all([...(ear ? LISTEN : ENGINE).map(f => 'engine/' + f), ...(ear ? ['vocab.txt.gz'] : ASSETS).map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
+  const site = bytes('site/site.py'), heavy = (ear ? startEar() : startFFmpeg().then(c => { core = c; })).then(() => mark(ear ? 'model' : 'ffmpeg'));
   py = await loadPyodide({
-    indexURL: HERE + 'lib/pyodide/', packages: ['numpy', 'pillow'], stdout: s => console.log(s), stderr: s => console.warn(s),
+    indexURL: HERE + 'lib/pyodide/', packages: ear ? ['numpy'] : ['numpy', 'pillow'], stdout: s => console.log(s), stderr: s => console.warn(s),
     env: { HOME: '/home/web', NOGEA_LIGHT: '1', NOGEA_FFMPEG: '/nogea/ffmpeg', PYTHONDONTWRITEBYTECODE: '1', ...FOLDERS },
   });
   mark('python');
   for (const [f, data] of await files) put(py.FS, `${HOME}/${f}`, data);
   put(py.FS, '/nogea/ffmpeg', new Uint8Array());
   put(py.FS, `${HOME}/engine/site_.py`, await site);
-  mark('files');
-  py.registerJsModule('browser', { ffmpeg, tell: (what, json) => tell(what, JSON.parse(json)) });
+  py.registerJsModule('browser', { ffmpeg, decoder, network, table, vocab: () => net.vocab, tell: (what, json) => tell(what, { value: JSON.parse(json) }) });
   py.runPython(`import sys; sys.path.insert(0, ${JSON.stringify(HOME + '/engine')}); import site_`);
   mark('engine');
-  await ff;
+  await heavy;
   mark('ready');
   return took;
 }
 
+// One transcription: the files of the work folder in, what was heard out
+async function listen({ files }) {
+  const W = '/data/work/';
+  for (const [f, data] of Object.entries(files)) put(py.FS, f.startsWith('/') ? f : W + f, data);
+  py.runPython(`site_.listen(${JSON.stringify(W)})`);
+  return { 'asr.json': py.FS.readFile(W + 'asr.json'), 'ear.npz': py.FS.readFile(W + 'ear.npz') };
+}
+
 const DO = {
   start,
+  listen,
   put: ({ path, data }) => put(py.FS, path, data),
   get: ({ path }) => py.FS.readFile(path),
-  py: ({ code }) => py.runPython(code),                    // for the tests
+  py: ({ code }) => py.runPython(code),                    // these two are for the tests
+  network: ({ f }) => network(f),
 };
 
 onmessage = async ({ data: { id, do: what, args } }) => {

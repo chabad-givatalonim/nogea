@@ -1,14 +1,11 @@
-// תמלול עברי שלם בתוך הדפדפן, בלי שרת. אותה רשת ואותו קובץ כמו ear.py ו-hear.py של המערכת.
-// המודל: ivrit-ai/zipformer2-66m-streaming-he (CC BY 4.0), מכווץ. החשבון הכבד רץ ב-WebAssembly.
-import { norm, rate } from './he.js';
-
-export const SR = 16000, HEAD = 0.32, TAIL = 0.5, STEP = 0.04;
+// הרשת שמתמללת, בתוך הדפדפן: אותו קובץ ואותה רשת כמו source/engine/ear.py. כאן נמצא רק החשבון הכבד, ear.Net.run;
+// כל השאר (חלוקה למקטעים, מילים, תיקונים) הוא ה-Python של המערכת. המודל: ivrit-ai/zipformer2-66m-streaming-he (CC BY 4.0), מכווץ.
 const LAYERS = [2, 2, 3, 4, 3, 2], DIMS = [192, 256, 384, 512, 384, 256], HEADS = [4, 4, 4, 8, 4, 4];
 const KERN = [31, 31, 15, 15, 15, 31], DOWN = [1, 2, 4, 8, 4, 2], QD = 32, PD = 4, POS = 48;
 const up = (n, m) => Math.ceil(n / m) * m;
 
 // ---------- הלולאות הפנימיות, בקוד מכונה של הדפדפן ----------
-function kernels(memory) {
+export function kernels(memory) {
   const U = n => { const o = []; do { let b = n & 127; n >>>= 7; if (n) b |= 128; o.push(b); } while (n); return o; };
   const Z = n => { const o = []; for (;;) { const b = n & 127; n >>= 7; if ((n === 0 && !(b & 64)) || (n === -1 && (b & 64))) { o.push(b); return o; } o.push(b | 128); } };
   const T = { i: 0x7f, f: 0x7d, v: 0x7b }, vec = a => [...U(a.length), ...a.flat()], sized = a => [...U(a.length), ...a];
@@ -96,7 +93,7 @@ function halves(u8) {
   }
   return o;
 }
-const AS_FLOAT = new Set(['h.emb', 'h.conv']), TURNED = new Set(['h.pw', 'h.ow']);          // המפענח קורא את שתי האחרונות על הצד
+const plain = name => name.startsWith('h.');              // המפענח רץ ב-Python, והמשקולות שלו עוברות אליו כמו שהן
 
 /** קובץ אחד -> כל המשקולות, ארוזות בזיכרון של WebAssembly. */
 export async function load(file, tick = () => {}) {
@@ -118,7 +115,7 @@ export async function load(file, tick = () => {}) {
 
   // כמה מקום צריך: המשקולות, ואחריהן שטח העבודה
   let need = 1024;
-  for (const [name, h, w, , kind] of H.mats) need += kind === 2 ? 4 * h * w + 64 : AS_FLOAT.has(name) ? 0 : TURNED.has(name) ? up(h, 8) * w + 8 * (up(h, 8) + w) + 64 : h * w + 8 * (h + w) + 64;
+  for (const [name, h, w, , kind] of H.mats) need += kind === 2 ? 4 * h * w + 64 : plain(name) ? 0 : h * up(w, 8) + 4 * h + 4 * up(w, 8) + 96;
   need += small.length * 2 + 65536;
   const memory = new WebAssembly.Memory({ initial: Math.ceil((need + 44e6) / 65536) });
   const i8 = new Int8Array(memory.buffer), f32 = new Float32Array(memory.buffer);
@@ -128,7 +125,7 @@ export async function load(file, tick = () => {}) {
   let p = 0, lane = 0, pos = 0, nf = 0, i0 = 0, j0 = 0;
   for (const [name, h, w, d, kind] of H.mats) {
     const scale = (kind ? 1 : H.D) * 2 ** (d / 6), rs = Float32Array.from({ length: h }, (_, i) => 2 ** (-r[i0 + i] / 6)), cs = Float32Array.from({ length: w }, (_, j) => 2 ** (-c[j0 + j] / 6));
-    const flat = kind === 2 || AS_FLOAT.has(name), turned = TURNED.has(name), I = turned ? w : h, O = turned ? h : w, O8 = up(O, 8);
+    const flat = kind === 2 || plain(name), I = h, O = w, O8 = up(O, 8);
     const at = flat ? (kind === 2 ? take(4 * h * w) : 0) : take(I * O8), out = flat && kind !== 2 ? new Float32Array(h * w) : null, extra = [];
     for (let i = 0; i < h; i++) {
       const cr = ca[i0 + i] + H.zero, k0 = rs[i] * scale;
@@ -142,20 +139,19 @@ export async function load(file, tick = () => {}) {
         if (++lane === L) lane = 0;
         if (nf < sorted.length && farAt[sorted[nf]] === p) {
           v = farV[sorted[nf++]];
-          if (!flat) { const near = Math.max(-127, Math.min(127, v)); extra.push([turned ? j : i, turned ? i : j, v - near]); v = near; }
+          if (!flat) { const near = Math.max(-127, Math.min(127, v)); extra.push([i, j, v - near]); v = near; }
         }
         if (kind === 2) f32[(at >> 2) + j * h + i] = v * k0 * cs[j];                    // [מקום בגרעין, ערוץ]
         else if (flat) out[i * w + j] = v * k0 * cs[j];
-        else if (turned) i8[at + (i >> 3) * I * 8 + (j >> 1) * 16 + (i & 7) * 2 + (j & 1)] = v;
         else i8[at + (j >> 3) * I * 8 + (i >> 1) * 16 + (j & 7) * 2 + (i & 1)] = v;
       }
     }
     if (kind === 2) W[name] = { p: at, d: h, k: w };
-    else if (flat) W[name + '.w'] = out;
+    else if (flat) { W[name + '.w'] = out; out.shape = [h, w]; }
     else {
       const ip = take(4 * I), op = take(4 * O8);
-      f32.set(turned ? cs : rs, ip >> 2);
-      for (let o = 0; o < O; o++) f32[(op >> 2) + o] = (turned ? rs : cs)[o] * scale;
+      f32.set(rs, ip >> 2);
+      for (let o = 0; o < O; o++) f32[(op >> 2) + o] = cs[o] * scale;
       W[name + '.w'] = { p: at, I, O, O8, r: ip, c: op, extra };
     }
     i0 += h; j0 += w;
@@ -166,45 +162,11 @@ export async function load(file, tick = () => {}) {
   for (const [name, shape] of H.small) { const n = shape.reduce((x, y) => x * y, 1); W[name] = v.slice(a, a + n); W[name].shape = shape; a += n; }
   const zero = take(4 * 2048);
   for (const name in W) if (name.endsWith('.w') && W[name].p) {                            // התוספת הקבועה יושבת ליד המטריצה
-    const b = W[name.slice(0, -2) + '.b'] || (name === 'h.pw.w' ? W['h.pb'] : name === 'h.ow.w' ? W['h.ob'] : null);
+    const b = W[name.slice(0, -2) + '.b'];
     W[name].b = b ? take(4 * W[name].O8) : zero;
     if (b) f32.set(b, W[name].b >> 2);
   }
   return new Net(W, H.vocab, memory, top);
-}
-
-// ---------- הקול כתמונה של תדרים (כמו kaldi) ----------
-let bank = null;
-function banks() {
-  const n = 80, nfft = 512, mel = f => 1127 * Math.log(1 + f / 700), lo = mel(20), d = (mel(SR / 2 - 400) - lo) / (n + 1), rows = [];
-  for (let k = 0; k < n; k++) {
-    const w = [];
-    let from = -1;
-    for (let b = 0; b < nfft / 2; b++) { const m = (mel(SR / nfft * b) - lo) / d, v = Math.min(m - k, k + 2 - m); if (v > 0) { if (from < 0) from = b; w.push(v); } }
-    rows.push([from, Float32Array.from(w)]);
-  }
-  const win = Float32Array.from({ length: 400 }, (_, i) => (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 399)) ** 0.85);
-  const cos = Float64Array.from({ length: 256 }, (_, i) => Math.cos(2 * Math.PI * i / 512)), sin = Float64Array.from({ length: 256 }, (_, i) => -Math.sin(2 * Math.PI * i / 512));
-  const rev = Uint16Array.from({ length: 512 }, (_, i) => { let r = 0; for (let b = 0; b < 9; b++) r |= ((i >> b) & 1) << (8 - b); return r; });
-  return { rows, win, cos, sin, rev };
-}
-export function fbank(x) {
-  const { rows, win, cos, sin, rev } = bank ||= banks(), L = x.length, n = Math.floor((L + 80) / 160), out = new Float32Array(n * 80);
-  const f = new Float64Array(400), re = new Float64Array(512), im = new Float64Array(512), pw = new Float64Array(257);
-  for (let t = 0; t < n; t++) {
-    let mean = 0;
-    for (let i = 0; i < 400; i++) { let k = 160 * t + 80 - 200 + i; if (k < 0) k = -k - 1; if (k >= L) k = 2 * L - 1 - k; f[i] = x[Math.max(0, Math.min(L - 1, k))]; mean += f[i]; }
-    mean /= 400;
-    re.fill(0); im.fill(0);
-    for (let i = 0; i < 400; i++) re[rev[i]] = (i ? f[i] - mean - 0.97 * (f[i - 1] - mean) : (f[0] - mean) * 0.03) * win[i];
-    for (let s = 1; s < 512; s <<= 1) for (let k = 0, g = 256 / s; k < s; k++) {
-      const c = cos[k * g], w = sin[k * g];
-      for (let a = k; a < 512; a += 2 * s) { const b = a + s, u = re[b] * c - im[b] * w, v = re[b] * w + im[b] * c; re[b] = re[a] - u; im[b] = im[a] - v; re[a] += u; im[a] += v; }
-    }
-    for (let k = 0; k <= 256; k++) pw[k] = re[k] * re[k] + im[k] * im[k];
-    for (let b = 0; b < 80; b++) { const [from, w] = rows[b]; let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * pw[from + i]; out[t * 80 + b] = Math.log(Math.max(s, 1.1920929e-7)); }
-  }
-  return out;
 }
 
 // ---------- הרשת ----------
@@ -217,6 +179,10 @@ class Net {
     Object.assign(this, { W, vocab, memory, base, top: base, k: kernels(memory) });
     this.see();
     this.q = this.take(64 * 2432 * 2); this.rs = this.take(4 * 64);
+    const w = W['h.ow.w'], [N, I] = w.shape;                      // הטבלה של המפענח, בטורים של שמונה
+    this.ow = this.take(4 * I * up(N, 8));
+    this.f.fill(0, this.ow >> 2, (this.ow >> 2) + I * up(N, 8));
+    for (let o = 0; o < N; o++) for (let i = 0; i < I; i++) this.f[(this.ow >> 2) + (o >> 3) * I * 8 + i * 8 + (o & 7)] = w[o * I + i];
     this.base = this.top;
     this.pe = new Map();
   }
@@ -269,6 +235,16 @@ class Net {
       for (let i = 0; i < X.d; i++) f[a + i] *= s;
     }
     return X;
+  }
+  /** שורות של 512 · הטבלה של המפענח -> כמה מתאים כל סימן */
+  table(x) {
+    const [N, I] = this.W['h.ow.w'].shape, N8 = up(N, 8), n = x.length / I, rows = up(n, 4), out = new Float32Array(n * N), keep = this.top;
+    const X = this.take(4 * rows * I), Y = this.take(4 * rows * N8);
+    this.f.set(x, X >> 2);
+    for (let t = 0; t < rows; t += 4) for (let o = 0; o < N8; o += 8) this.k.gem(X + 4 * t * I, 4 * I, this.ow + 4 * I * o, this.ow + 4 * I * (o + 8), Y + 4 * (t * N8 + o), 4 * N8);
+    for (let t = 0; t < n; t++) out.set(this.f.subarray((Y >> 2) + t * N8, (Y >> 2) + t * N8 + N), t * N);
+    this.top = keep;
+    return out;
   }
   /** [זמן, תדר, ערוץ] · גרעין של 3x3 */
   conv(X, F, C, name, st, sf) {
@@ -411,7 +387,7 @@ class Net {
     for (let t = 0; t < n; t++) for (let k = 0; k < d; k++) { const s = (X.p >> 2) + Math.min(X.n - 1, t * d + k) * X.d, o = (Y.p >> 2) + t * X.d; for (let i = 0; i < X.d; i++) f[o + i] += f[s + i] * w[k]; }
     return Y;
   }
-  /** [פריימים של 10ms, 80] -> [פריימים של 40ms, 512] */
+  /** [פריימים של 10ms, 80] -> [פריימים של 40ms, 512], ברצף אחד */
   run(m) {
     this.top = this.base;
     let x = this.front(m), T = x.n;
@@ -437,146 +413,8 @@ class Net {
     const Y = this.mat(T, 512);
     let cur = 0;
     for (const i of [5, 4, 3]) { for (let t = 0; t < T; t++) { const b = (outs[i].p >> 2) + t * DIMS[i]; this.f.copyWithin((Y.p >> 2) + t * 512 + cur, b + cur, b + DIMS[i]); } cur = DIMS[i]; }
-    const E = this.lin('proj', this.shrink(Y, this.W.down)), out = [];
-    for (let t = 0; t < E.n; t++) out.push(this.row(E, t).slice());
+    const E = this.lin('proj', this.shrink(Y, this.W.down)), out = this.f.slice(E.p >> 2, (E.p >> 2) + E.n * 512);
     this.top = this.base;
     return out;
   }
 }
-
-/** הקול של קטע (16kHz) -> מה שהרשת שמעה בכל 40 מילישניות */
-export function sound(net, x) {
-  const a = Math.trunc(HEAD * SR), y = new Float32Array(a + x.length + Math.trunc(TAIL * SR));
-  y.set(x, a);
-  return net.run(fbank(y));
-}
-
-// ---------- מהרשת למילים ----------
-const RATED = { NOT_A_WORD: 3, RARE: 0.15 };
-const lae = (a, b) => a > b ? a + Math.log1p(Math.exp(b - a)) : b === -Infinity ? a : b + Math.log1p(Math.exp(a - b));
-
-/** המפענח: בכל רגע, מה הסימן הבא לפי הקול ולפי שני הסימנים האחרונים. */
-export class Heads {
-  constructor(net) {
-    this.net = net; this.tok = net.vocab; this.n = this.tok.length;
-    this.emb = net.W['h.emb.w']; this.conv = net.W['h.conv.w'];
-    this.start = this.tok.map(t => t.startsWith('▁'));
-    this.text = this.tok.map((t, i) => i > 2 ? t.replace(/^▁+|▁+$/g, '') : '');
-    this.free = this.tok.map((t, i) => i > 2 && /^[,.?!:;…\-–—]+$/.test(t) ? i : -1).filter(i => i >= 0);          // פיסוק: לא משנה מה נאמר
-    this.first = new Map();
-    this.tok.forEach((t, i) => { if (i > 2) { const c = t.slice(0, 1); if (!this.first.has(c)) this.first.set(c, []); this.first.get(c).push(i); } });
-    this.memo = new Map();
-  }
-  dec(a, b) {
-    const key = a * 1000 + b;
-    let r = this.memo.get(key);
-    if (!r) {
-      const net = this.net, keep = net.top, X = net.mat(1, 512), f = net.f, o = X.p >> 2;
-      for (let g = 0; g < 128; g++) for (let k = 0; k < 4; k++) {
-        let s = 0;
-        for (let c = 0; c < 4; c++) { const w = (g * 4 + k) * 8 + c * 2; if (a >= 0) s += this.emb[a * 512 + g * 4 + c] * this.conv[w]; s += this.emb[b * 512 + g * 4 + c] * this.conv[w + 1]; }
-        f[o + g * 4 + k] = s > 0 ? s : 0;
-      }
-      r = net.row(net.lin('h.pw', X), 0).slice();
-      net.top = keep;
-      this.memo.set(key, r);
-    }
-    return r;
-  }
-  /** לכל מסלול: ההסתברות של כל סימן ברגע הזה */
-  probs(enc, ctxs) {
-    const net = this.net, keep = net.top, D = ctxs.map(([a, b]) => this.dec(a, b)), X = net.mat(ctxs.length, 512);
-    D.forEach((d, k) => { const f = net.f, o = (X.p >> 2) + k * 512; for (let i = 0; i < 512; i++) f[o + i] = Math.tanh(enc[i] + d[i]); });
-    const Y = net.lin('h.ow', X), out = [];
-    for (let k = 0; k < ctxs.length; k++) { const a = (Y.p >> 2) + k * Y.d; net.f.fill(-1e9, a + this.n, a + Y.d); net.k.soft(4 * a, 4 * Y.d); out.push(net.f.slice(a, a + this.n)); }
-    net.top = keep;
-    return out;
-  }
-}
-
-/** חיפוש בכמה מסלולים. מחזיר [הסימנים של המסלול הטוב [[סימן, פריים]], חלופות [[מילה, פריים ראשון, פריים אחרון, פער]]] */
-export function search(H, E, width = 8) {
-  const root = { kids: new Map() }, step = (n, y) => { let k = n.kids.get(y); if (!k) n.kids.set(y, k = { kids: new Map() }); return k; };
-  let hyps = [{ s: 0, a: -1, b: 0, node: root, seq: null, w: '', at: 0, last: null }];
-  const other = new Map(), note = (w, gap) => { const k = w.join('|'), o = other.get(k); if (!o || gap < o[3]) other.set(k, [...w, gap]); };
-  for (let t = 0; t < E.length; t++) {
-    const P = H.probs(E[t], hyps.map(h => [h.a, h.b])), made = new Map();
-    hyps.forEach((h, i) => {
-      const p = P[i], top = [];
-      for (let y = 0; y < p.length; y++) if (p[y] >= 3.3546e-4 && (top.length < 5 || p[y] > p[top[4]])) { let k = top.length < 5 ? top.length : 4; top[k] = y; while (k && p[top[k]] > p[top[k - 1]]) { [top[k], top[k - 1]] = [top[k - 1], top[k]]; k--; } }
-      for (const y of top) {
-        const lp = Math.log(p[y]);
-        let c;
-        if (y === 0 || y === 2) c = { ...h, s: h.s + lp };
-        else if (H.start[y] || !h.seq) c = { s: h.s + lp + (h.w ? rate(h.w) : 0), a: h.b, b: y, node: step(h.node, y), seq: { prev: h.seq, y, t }, w: H.text[y], at: t, last: h.w ? [h.w, h.at, h.seq.t] : h.last };
-        else c = { s: h.s + lp, a: h.b, b: y, node: step(h.node, y), seq: { prev: h.seq, y, t }, w: h.w + H.text[y], at: h.at, last: h.last };
-        const o = made.get(c.node);
-        if (!o) made.set(c.node, c); else { const best = o.s >= c.s ? o : c; made.set(c.node, { ...best, s: lae(o.s, c.s) }); }
-      }
-    });
-    hyps = [...made.values()].sort((x, y) => y.s - x.s).slice(0, width);
-    const best = hyps[0].s;
-    hyps = hyps.filter(h => h.s > best - 12);
-    for (const h of hyps) if (h.last) note(h.last, best - h.s);
-  }
-  const full = h => h.s + (h.w ? rate(h.w) : 0), end = hyps.reduce((a, b) => full(b) > full(a) ? b : a);
-  for (const h of hyps) if (h.w) note([h.w, h.at, h.seq.t], Math.max(0, end.s - h.s));
-  const seq = [];
-  for (let q = end.seq; q; q = q.prev) seq.push([q.y, q.t]);
-  return [seq.reverse(), [...other.values()]];
-}
-
-/** [[המילה, פריים ראשון, פריים אחרון, סימן ראשון, סימן אחרון]]. פיסוק שיצא לבדו שייך למילה שלפניו. */
-export function wordsOf(H, seq) {
-  const out = [];
-  seq.forEach(([y, t], i) => {
-    const lone = !norm(H.text[y]) && !(i + 1 < seq.length && !H.start[seq[i + 1][0]]);
-    if (out.length && (!H.start[y] || lone)) { const w = out[out.length - 1]; w[0] += H.text[y]; w[4] = i; if (norm(H.text[y])) w[2] = t; }
-    else out.push([H.text[y], t, t, i, i]);
-  });
-  return out.filter(w => norm(w[0]));
-}
-
-/** מה עוד נשמע באותו מקום ממש: [[פער, מילה]], הקרובה קודם. */
-export function options(words, k, other, most = 3) {
-  const [, a, b] = words[k], skip = new Set(words.slice(Math.max(0, k - 3), k + 4).map(w => norm(w[0]))), out = new Map();
-  for (const [v, x, y, g] of other) {
-    const n = norm(v), o = out.get(n);
-    if (n && !skip.has(n) && (Math.abs(x - a) <= 4 && Math.abs(y - b) <= 8 || Math.abs(y - b) <= 3 && Math.abs(x - a) <= 8) && g < (o ? o[0] : 99)) out.set(n, [g, v]);
-  }
-  return [...out.values()].sort((p, q) => p[0] - q[0]).slice(0, most);
-}
-
-/** הנוסח כפי שהוא נשמע: בלי פיסוק. */
-export const spoken = t => t.replace(/״/g, '"').replace(/׳/g, "'").replace(/[^\p{L}\p{N}_'"]+/gu, ' ').split(/\s+/).filter(w => w && norm(w)).join(' ');
-
-/** כמה מתאים לקול שלא נאמר בו כלום. */
-export function silence(H, E, ctx = [-1, 0]) {
-  return E.reduce((s, e) => { const p = H.probs(e, [ctx])[0]; return s + Math.log(Math.max(1e-38, p[0] + p[2])); }, 0);
-}
-
-/** כמה הנוסח הזה מתאים לקול (לוג הסתברות). כל חלוקה של הנוסח לסימנים נחשבת, והפיסוק חופשי. seen = זיכרון משותף לאותו קטע קול. */
-export function fits(H, E, text, ctx = [-1, 0], seen = new Map(), width = 20) {
-  const want = spoken(text).split(' ').filter(Boolean).map(w => '▁' + w).join('');
-  if (!want) return -1e3;
-  let hyps = [{ a: ctx[0], b: ctx[1], at: 0, s: 0 }];
-  const LO = Math.exp(-14), LF = Math.exp(-9);
-  for (let t = 0; t < E.length; t++) {
-    const miss = [...new Map(hyps.filter(h => !seen.has(t + '|' + h.a + '|' + h.b)).map(h => [h.a + '|' + h.b, [h.a, h.b]])).values()];
-    if (miss.length) H.probs(E[t], miss).forEach((p, i) => seen.set(t + '|' + miss[i][0] + '|' + miss[i][1], p));
-    const made = new Map(), put = (a, b, at, s) => { const k = a + '|' + b + '|' + at, o = made.get(k); if (o) o.s = lae(o.s, s); else made.set(k, { a, b, at, s }); };
-    for (const h of hyps) {
-      const p = seen.get(t + '|' + h.a + '|' + h.b), c = want[h.at];
-      put(h.a, h.b, h.at, h.s + Math.log(Math.max(1e-38, p[0] + p[2])));
-      for (const go of c === '"' ? [h.at, h.at + 1] : [h.at])                  // גרשיים ("חז"ל"): לא תמיד נכתבים
-        for (const y of H.first.get(want[go]) || []) if (p[y] > LO && want.startsWith(H.tok[y], go)) put(h.b, y, go + H.tok[y].length, h.s + Math.log(p[y]));
-      if (h.at === want.length || c === '▁') for (const y of H.free) if (p[y] > LF) put(h.b, y, h.at, h.s + Math.log(p[y]));
-    }
-    const order = [...made.values()].sort((x, y) => y.s - x.s), top = order[0].s, count = new Map();
-    hyps = [];
-    for (const h of order) { const n = count.get(h.at) || 0; if (h.s > top - 25 && n < 2 && hyps.length < width) { hyps.push(h); count.set(h.at, n + 1); } }
-  }
-  const done = hyps.filter(h => h.at === want.length).map(h => h.s);
-  return done.length ? done.reduce(lae) : -1e3;
-}
-export { RATED };

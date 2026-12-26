@@ -32,17 +32,17 @@ export async function open({ page: opts = {}, extra } = {}) {
   return { page, context, url: server.url, close: async () => { await chrome.close(); server.close(); } };
 }
 
-// The engine's worker in an empty page, and ask(do, args) that waits for its answer
-export async function worker(b, start = {}) {
-  await b.page.goto(b.url + 'tests/blank.html');
-  return b.page.evaluate(async start => {
+// A worker of the site in an empty page, and ask(do, args) that waits for its answer. name: more than one worker on the same page
+export async function worker(b, start = {}, name = 'ask') {
+  if (!b.page.url().startsWith(b.url)) await b.page.goto(b.url + 'tests/blank.html');
+  return b.page.evaluate(async ([start, name]) => {
     const w = new Worker('../site/worker.js', { type: 'module' }), wait = new Map();
     let n = 0;
     w.onerror = e => console.error('worker: ' + (e.message || 'did not load'));
     w.onmessage = ({ data: d }) => { const f = wait.get(d.id); if (f) { wait.delete(d.id); 'error' in d ? f[1](new Error(d.error)) : f[0](d.ok); } };
-    window.ask = (what, args) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ id: n, do: what, args }); });
-    return ask('start', start);
-  }, start);
+    window[name] = (what, args) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ id: n, do: what, args }); });
+    return window[name]('start', start);
+  }, [start, name]);
 }
 
 export const report = (name, ok, more = '') => { console.log(`${ok ? '✓' : '✗'} ${name}${more ? '  ' + more : ''}`); if (!ok) process.exitCode = 1; };

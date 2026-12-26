@@ -31,7 +31,7 @@ const native = JSON.parse(execFileSync(python, ['-c', `import sys; sys.path.inse
 
 const b = await open();
 try {
-  const took = await worker(b, { sound: false });
+  const took = await worker(b);
   for (const f of ['env.npy', 'islands.json', 'asr.json'])
     await b.page.evaluate(([f, s]) => ask('put', { path: '/data/work/' + f, data: Uint8Array.from(atob(s), c => c.charCodeAt(0)) }), [f, b64(f)]);
   const web = JSON.parse(await b.page.evaluate(code => ask('py', { code }), head('/data/work') + CODE + '\nOUT'));
