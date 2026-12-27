@@ -143,6 +143,8 @@ def apply(toks, common=None):
     כדי ששינוי ניסוח ("לא" ל"אל") לא יתחיל להחליף מילים נכונות בסרטונים הבאים."""
     common = common or (lambda w: False)
     E = entries()
+    with _lock:
+        gone = {_key(x) for x in _load()["removed"]}          # גם צורה שנשמעה עם אות שימוש והמשתמש ביטל את התיקון שלה
     by_len = sorted({len(k.split()) for k in E}, reverse=True)
     out, tips, i, n = [], {}, 0, len(toks)
     while i < n:
@@ -153,7 +155,7 @@ def apply(toks, common=None):
             ns = [norm(t["t"]) for t in toks[i:i + L]]
             pre = ""
             e = E.get(" ".join(ns))
-            if not e:
+            if not e and " ".join(ns) not in gone:
                 # גם עם אות שימוש: "ורשי", "שרשי"
                 for c in (1, 2):
                     if len(ns[0]) - c >= 3 and all(x in PREFIX for x in ns[0][:c]):
