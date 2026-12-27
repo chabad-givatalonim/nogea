@@ -1,4 +1,4 @@
-// A small server for this folder and a headless Chrome for the tests.
+// A small server for this folder and a headless Chrome for the tests. SITE=https://…/: the site that is on the air, in place of this folder.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -29,7 +29,7 @@ export async function open({ page: opts = {}, extra } = {}) {
   const context = await chrome.newContext(opts), page = await context.newPage();
   page.on('console', m => (m.type() === 'error' || process.env.LOUD) && console.log('  [page]', m.text().slice(0, 600)));
   page.on('pageerror', e => console.log('  [page error]', String(e).slice(0, 600)));
-  return { page, context, url: server.url, close: async () => { await chrome.close(); server.close(); } };
+  return { page, context, url: process.env.SITE ?? server.url, close: async () => { await chrome.close(); server.close(); } };
 }
 
 // A worker of the site in an empty page, and ask(do, args) that waits for its answer. name: more than one worker on the same page
