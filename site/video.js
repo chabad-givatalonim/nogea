@@ -123,10 +123,10 @@ export function paint(ctx, S, t, see) {
   if (S.anim && t >= S.anim.start - EPS) logo(ctx, S.anim, t, see);
 }
 
-/** A picture or a clip of the person: {kind, pic} or {kind, clip}. A huge picture is made smaller once, in good quality */
-export async function load(blob, kind) {
+/** A picture or a clip of the person: {kind, pic} or {kind, clip}. A huge picture is made smaller once, in good quality. width: of the canvas it is for */
+export async function load(blob, kind, width = W) {
   if (kind === 'video') return { kind, clip: await open(blob) };
-  const full = await createImageBitmap(blob), k = 1.08 * Math.max(W / full.width, H / full.height);
+  const full = await createImageBitmap(blob), k = 1.08 * width / W * Math.max(W / full.width, H / full.height);
   if (k >= 1) return { kind, pic: full };
   const pic = await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: 'high' });
   full.close();

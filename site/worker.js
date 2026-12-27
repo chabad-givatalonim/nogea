@@ -16,6 +16,22 @@ const HOME = '/nogea/source', FOLDERS = { NOGEA_DATA: '/data', NOGEA_SHARED: '/d
 
 let py = null, core = null, site = null, disk = null;
 const tell = (what, value) => postMessage({ tell: what, value });
+
+// The big files that almost never change are kept on this device after the first visit. LIB: another name when one of them does change (tests/page.mjs checks)
+const LIB = 'nogea-1', KEEP = /\/(lib|source\/assets)\/[^?]+$/, web = self.fetch.bind(self);
+let got = 0;                                                 // bytes that arrived, for the progress bar
+self.fetch = async (what, how) => {
+  const url = String(what?.url ?? what), keep = KEEP.test(url) && await self.caches?.open(LIB).catch(() => null);
+  const had = keep && await keep.match(url).catch(() => null);
+  if (had) return had;
+  const r = await web(what, how);
+  if (!r.ok || !r.body || !url.startsWith(HERE)) return r;
+  const parts = [], read = r.body.getReader(), headers = { 'content-type': r.headers.get('content-type') ?? '' };
+  for (let p; !(p = await read.read()).done;) { parts.push(p.value); got += p.value.length; tell('load', got); }
+  const all = new Blob(parts, { type: headers['content-type'] });
+  if (keep) await keep.put(url, new Response(all, { headers })).catch(e => console.warn('not kept:', String(e)));
+  return new Response(all, { headers });
+};
 const bytes = async path => {
   const r = await fetch(HERE + path);
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
@@ -151,7 +167,8 @@ async function picture(key) {
 // The transcriber: a second worker, only for as long as it is needed
 let second = null;
 const ears = () => second ??= (async () => {
-  const w = new Worker(import.meta.url, { type: 'module' }), ask = connect(w, (what, v) => what === 'heard' && site.far(`P ${v[0]} ${v[1]}`));
+  const had = got, w = new Worker(import.meta.url, { type: 'module' });
+  const ask = connect(w, (what, v) => { if (what === 'heard') site.far(`P ${v[0]} ${v[1]}`); if (what === 'load') tell(what, had + v); });
   await ask('start', { role: 'ear' });
   return { ask, end: () => w.terminate() };
 })();
@@ -206,8 +223,14 @@ async function api({ method = 'GET', path, body = '' }) {
 }
 let turn = Promise.resolve();
 const upload = args => turn = turn.catch(() => {}).then(async () => {                     // one after the other
-  const { path, file } = args, video = /\.(mp4|mov|m4v|mkv|avi|webm|3gp|mts|m2ts)$/i.test(file.name), raw = path.startsWith('/api/upload');
-  let info = null;
+  let { path, file } = args, info = null;
+  const video = /\.(mp4|mov|m4v|mkv|avi|webm|3gp|mts|m2ts)$/i.test(file.name), raw = path.startsWith('/api/upload');
+  if (/^image\//.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {              // HEIC of iPhones, for example: the engine cannot open it
+    const pic = await createImageBitmap(file).catch(() => { throw new Error('picture'); }), x = new OffscreenCanvas(pic.width, pic.height), name = file.name.replace(/\.\w+$/, '') + '.jpg';
+    x.getContext('2d').drawImage(pic, 0, 0);
+    path = path.replace(encodeURIComponent(file.name), encodeURIComponent(name));
+    file = new File([await x.convertToBlob({ type: 'image/jpeg', quality: 0.93 })], name, { type: 'image/jpeg' });
+  }
   if (video && !path.startsWith('/api/tunes')) {                                          // can this browser read it at all?
     const { open, stills } = await V(), c = await open(file).catch(e => { console.warn(String(e)); throw new Error('unreadable'); });
     try {
@@ -285,6 +308,11 @@ const DO = {
   clips: ({ id }) => JSON.parse(site.note(`/data/projects/${id}/work/master.mp4`)).map(c => ({ ...c, blob: blobAt(c.file) })),
   shot: async ({ key }) => picture(key),
   anim: () => blobAt(site.anim(), 'video/mp4'),
+  file: ({ path }) => blobAt(path),
+  /** What is heard in the preview: the sound of the cut, with the melody under it */
+  sound: async ({ id, file, bed = '', gain = 0 }) => blobAt(await python('heard', id, file, bed, gain), 'audio/wav'),
+  /** The big files of the transcriber, ahead of the first clip */
+  async ahead() { if (await self.caches?.open(LIB).then(c => c.match(HERE + 'lib/ear/ear.bin')).catch(() => null)) return; await bytes('lib/ear/ear.bin'); },
   put: ({ path, data }) => put(py.FS, path, data),
   get: ({ path }) => py.FS.readFile(path),
   py: ({ code }) => py.runPython(code),                    // from here on: for the tests

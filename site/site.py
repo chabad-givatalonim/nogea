@@ -123,7 +123,7 @@ def copyfile(src, dst, **k):
     return dst if browser.link(str(src), str(dst)) else really_copy(src, dst, **k)
 
 
-subprocess.run, shutil.copyfile = run, copyfile
+subprocess.run, shutil.copyfile, os.link = run, copyfile, copyfile
 shutil.disk_usage = lambda path: SimpleNamespace(total=0, used=0, free=browser.free())
 
 
@@ -361,7 +361,7 @@ def begin():
             raise Shown(S)
         key = hashlib.sha1(json.dumps(S, sort_keys=True).encode() + Path(sound).read_bytes()).hexdigest()[:16]
         if not browser.made(key, str(out)):
-            m4a = Path(out).with_name("sound.m4a")
+            m4a = Path("/nogea/sound.m4a")         # not in the work folder: scene() empties it whenever the screen asks how the video looks
             common.run([FFMPEG, "-y", "-v", "error", "-i", sound, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-t", "%.4f" % (n / FPS), m4a])
             need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(60 * 8000 / (n / FPS)) - 200))          # as in compose.render
     compose.Layer, compose.Anim, compose.VideoClip, compose.render = Layer, Anim, Opened, render
@@ -437,7 +437,12 @@ def begin():
             shutil.copyfile(cmd[cmd.index("-i") + 1], out)
         else:
             Path(out).write_bytes(browser.thumb().to_bytes())
-    project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full = put, soft, frames, view, full
+    add_file = project.Project.add_file
+
+    def add(self, path, name, **more):
+        """The engine gives a .jpg and its small thumbnail one and the same name, and the thumbnail would take the place of the picture."""
+        return add_file(self, path, re.sub(r"(?i)\.jpg$", ".jpeg", name), **more)
+    project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full, project.Project.add_file = put, soft, frames, view, full, add
 
     class Engine(engine.Engine):
         def __init__(self):
@@ -553,11 +558,23 @@ def begin():
             if p:
                 return p.id
 
+    def heard(pid, preview, bed, gain):
+        """The sound of the preview. On a phone two players do not keep together and have no volume, so the melody is already inside."""
+        work = project.get(pid).work
+        f, b = work / Path(preview).name, bed and work / Path(bed).name
+        if not b:
+            return str(f)
+        (x, sr), (y, _), out = media.read_wav(f), media.read_wav(b), Path("/nogea/heard.wav")
+        x, y = np.array(x, np.float32).reshape(len(x), -1), np.asarray(y, np.float32).reshape(len(y), -1)[:len(x), :1]
+        x[:len(y)] += y * gain
+        media.write_wav(out, np.clip(x, -1, 1), sr)
+        return str(out)
+
     E = server.ENGINE = Engine()
     E.stop = True                                  # its endless loops end at once: step() does the work
     E.start()
     E.stop = False
-    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
+    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, heard=heard, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
                      clip=lambda src, info: keep(("clip", src, os.stat(src).st_size), json.loads(info)) and None, anim=lambda: str(stage.logo_file("anim") or ""))
 
 
