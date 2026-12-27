@@ -165,6 +165,47 @@ def listen(work):
     w_ear.main()
 
 
+# ---------- settings.json of the site: the logo, the details and the words that hold for every device ----------
+def logos(B):
+    return [v[k] for v in (B.get(m) or {} for m in ("nogea", "chabad", "anim")) for k in ("nogea", "disc", "chabad", "chabad_cover", "file") if v.get(k)]
+
+
+def general(text):
+    """The engine looks here for a logo and details that came with it, for as long as nothing was changed on this device. What was saved from this
+    device a moment ago is newer than what the site itself shows for a few minutes. The answer: the logo files that are still missing here."""
+    import brand
+    import learn
+    from common import SHARED, read_json, write_json
+    at = brand.KITTED = SHARED / "general"
+    mine = read_json(at / "settings.json", {}) or {}
+    try:
+        S = json.loads(text)
+        S = mine if mine.get("at", 0) > S.get("at", 0) else S
+    except (ValueError, AttributeError):
+        S = mine
+    B, words = S.get("brand") or {}, [w for w in S.get("words") or [] if len(w) == 2]
+    if S != mine or not (at / brand.FILE).exists():
+        write_json(at / "settings.json", S)
+        write_json(at / brand.FILE, B)
+    learn.update_project("general", [(w, r, "", "") for w, r in words])          # like the corrections of one more video: what was corrected here later decides
+    for f in at.iterdir():
+        if f.name not in (*logos(B), "settings.json", brand.FILE):
+            f.unlink()
+    return [f for f in logos(B) if not (at / f).exists()]
+
+
+def own():
+    """The logo and details of this device, as they are saved for everybody, and where the files that they name are."""
+    import brand
+    return {"brand": brand.own(), "files": {f: str(brand._dir() / f) for f in logos(brand.own())}}
+
+
+def follow():
+    """This device goes back to what holds for everybody."""
+    import brand
+    shutil.rmtree(brand.HOME, ignore_errors=True)
+
+
 # ---------- the engine, step by step ----------
 class Shown(BaseException):
     """compose.render was reached only to know what the video would show."""
@@ -446,6 +487,14 @@ def begin():
         """The engine gives a .jpg and its small thumbnail one and the same name, and the thumbnail would take the place of the picture."""
         return add_file(self, path, re.sub(r"(?i)\.jpg$", ".jpeg", name), **more)
     project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full, project.Project.add_file = put, soft, frames, view, full, add
+
+    look, put_logo = brand.state, brand.put
+    brand.put = lambda kind, path, name="": put_logo(kind, path, "logo" + Path(name).suffix)          # what a file is called on somebody's device is not for everybody
+
+    def state():
+        """own: something here is not as it is for everybody."""
+        return dict(look(), own=brand._dir() == brand.HOME and brand.own() != (common.read_json(brand.KITTED / brand.FILE, {}) or {}))
+    brand.state = state
 
     class Engine(engine.Engine):
         def __init__(self):

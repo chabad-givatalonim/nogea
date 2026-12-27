@@ -60,9 +60,23 @@ async function shelf(why = '') {
   const was = settingsBox;
   settingsBox = () => {
     was();
-    const r = make('<p class="back"><span class="grow">מקום במכשיר<small>כמה תופס כל סרטון, ומה אפשר לפנות</small></span><button class="btn small">להראות</button></p>');
-    $('button', r).onclick = () => shelf();
-    $('#modal .foot').before(r);
+    for (const [t, d, b, fn] of [['מקום במכשיר', 'כמה תופס כל סרטון, ומה אפשר לפנות', 'להראות', () => shelf()], ['ניהול', 'לוגו, צבעים, האשטגים ותיקוני מילים לכל המכשירים', 'לפתוח', manage]]) {
+      const r = make(`<p class="back"><span class="grow">${t}<small>${d}</small></span><button class="btn small">${b}</button></p>`);
+      $('button', r).onclick = fn;
+      $('#modal .foot').before(r);
+    }
+  };
+}
+const manage = () => import('./manage.js').then(m => m.manage()).catch(e => toast(e.message, true));
+{
+  const was = brandBox;
+  brandBox = () => {
+    was();
+    const r = make('<p class="back" id="b-own"><span class="grow">יש כאן שינויים שחלים רק במכשיר הזה</span><button class="btn small">לחזור למה שאצל כולם</button><button class="btn small navy">לשמור לכולם</button></p>'), [back, all] = r.querySelectorAll('button');
+    r.hidden = !S.brand.own;
+    back.onclick = async () => { await ask('follow'); dress(await call('/api/brand', {})); brandBox(); };
+    all.onclick = manage;
+    $('#b-note').after(r);
   };
 }
 { const was = card; card = p => p.asleep ? was(p).replace('>מוכן לפרסום<', '>נשארו הטקסטים<') : was(p); }
@@ -114,7 +128,9 @@ offline = off => {
 
 // ---------- the logo in the header, and pictures whose place is measured before they are on the page ----------
 dress = b => {
-  if (!b || S.brand && S.brand.v === b.v) return;
+  const own = $('#b-own');
+  if (b && own) own.hidden = !b.own;
+  if (!b || S.brand && S.brand.v === b.v && S.brand.own === b.own) return;
   S.brand = b;
   for (const k in b.css) document.documentElement.style.setProperty(k, b.css[k]);
   $$('#top .logo').forEach(i => bring(crest('nogea')).then(u => { i.src = u; }, () => { }));
