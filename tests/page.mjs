@@ -1,5 +1,6 @@
 // The whole path on the page itself, at the size of a phone: choose a clip, wait, review, add a picture and a melody, approve, and the finished file.
 //   node tests/page.mjs <folder for results> <clip> [picture] [added clip] [melody]        WIDE=1: a computer's screen instead
+//   LAZY=1: the sound is not loaded before it is played, as on an iPhone
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1), out = [
 page.on('request', q => { if (!q.url().startsWith(b.url) && !/^(blob|data):/.test(q.url())) out.push(q.url()); });
 page.on('response', r => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
 page.on('pageerror', e => bad.push(String(e)));
+if (process.env.LAZY) await b.context.route('**/site/page.js', async r => { const q = await r.fetch(), t = await q.text(); await r.fulfill({ response: q, body: t.replace('id="vid" preload="auto"', 'id="vid" preload="none"') }); });
 let n = 0;
 const shot = name => page.screenshot({ path: join(dir, `${String(++n).padStart(2, '0')}-${name}.png`), scale: 'css' });
 const tap = s => page.locator(s).first().click();
@@ -112,6 +114,8 @@ try {
 
   // the finished video
   console.log('  approved', at());
+  const inside = code => page.evaluate(async code => (await import(new URL('site/page.js', location.href).href)).ask('py', { code: `import js; js.eval(${JSON.stringify(code)})` }), code);
+  await inside('{ const P = VideoEncoder.prototype, real = P.configure; P.configure = function (c) { self.asked = c.bitrate; return real.call(this, c); }; } 0');
   await tap('#top [data-do=approve]');
   if (await page.locator('#modal #yes').isVisible().catch(() => false)) { await shot('asks'); await tap('#yes'); }
   await page.waitForFunction(() => S.screen === 'wait');
@@ -126,6 +130,8 @@ try {
   const probe = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,duration', '-of', 'json', join(dir, 'out.mp4')], { encoding: 'utf8' }).stdout).streams;
   const total = await page.evaluate(() => S.data.timeline.total);
   report('the finished file', probe[0].width === 1080 && probe[0].height === 1920 && Math.abs(probe[0].duration - total) < 0.04 && Math.abs(probe[1].duration - total) < 0.04, `${total} s; ${probe.map(p => `${p.codec_name} ${p.duration}`).join(', ')}`);
+  const most = (await inside('self.asked') + 192e3) * total / 8e6;
+  report('small enough: on Android no file above 50 MB can be shared', most <= (wide ? 60 : 46), `at most ${most.toFixed(1)} MB`);
   await tap('[data-do=home]');
   await page.waitForFunction(() => S.screen === 'home');
   await page.waitForTimeout(900);

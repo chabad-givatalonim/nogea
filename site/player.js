@@ -2,9 +2,12 @@
 import * as MB from '../lib/mediabunny/mediabunny.min.mjs';
 import { FPS, H, W, clipOf, inside, layersAt, load, logoTimes, melted, middle, open, paint, rollAt, sourceAt } from './video.js';
 
-/** The frames of a clip from one time to another. fresh(): the first one is here */
+/** The frames of a clip from one time to another. fresh(): there is something new to draw. A browser may take a decoder away when nothing moved for a while, and then another one is made */
 class Reader {
-  constructor(clip, from, to, fresh) { Object.assign(this, { clip, from, to, line: [], over: false, done: false, fresh }); this.run().catch(e => this.over || console.warn(String(e))).finally(() => { this.done = true; }); }
+  constructor(clip, from, to, fresh) {
+    Object.assign(this, { clip, from, to, line: [], over: false, done: false, fresh, born: Date.now() });
+    this.run().catch(e => { if (this.over) return; console.warn(String(e)); this.broke = true; setTimeout(() => this.over || fresh(), 700); }).finally(() => { this.done = true; });
+  }
   async run() {
     const { clip } = this;
     for await (const s of new MB.VideoSampleSink(clip.track).samples(Math.max(clip.first, clip.t0 + this.from), clip.t0 + this.to)) {
@@ -21,7 +24,10 @@ class Reader {
     if (line.length < 4) this.wake?.();
     return line[0] ?? null;
   }
-  fits(clip, t) { return this.clip === clip && t >= (this.line[0] ? this.line[0].timestamp - clip.t0 : this.from) - 0.001 && t < this.to && t - (this.line.at(-1) ? this.line.at(-1).timestamp - clip.t0 : this.from) < 0.8; }
+  fits(clip, t) {
+    const [a, b] = [this.line[0], this.line.at(-1)].map(s => s ? s.timestamp - clip.t0 : this.from);
+    return this.clip === clip && t >= a - 0.001 && t < this.to && t - b < (this.broke ? 0.02 : 0.8);
+  }
   close() { this.over = true; this.wake?.(); for (const s of this.line.splice(0)) s.close(); }
 }
 
@@ -43,6 +49,12 @@ export class Player {
     this.clips?.forEach(c => c.input.dispose());
     for (const m of this.media.values()) { m?.clip?.input.dispose(); m?.pic?.close(); }
     for (const s of this.shots.values()) s.pic.close();
+  }
+
+  /** Back from another app: a phone may have taken the decoders away meanwhile */
+  again() {
+    for (const k of ['talk', 'next', 'extra']) { this[k]?.close(); this[k] = null; }
+    this.redraw();
   }
 
   /** Captions and logos, drawn by the engine: the nearest to what is on the screen first */
@@ -86,8 +98,8 @@ export class Player {
   }
   reader(name, clip, t, to) {
     const r = this[name];
-    if (r?.fits(clip, t)) return r.at(t);
-    if (r && !r.done && !r.line.length) return null;                           // while a finger moves along the bar: one frame at a time, and then the newest place
+    if (r?.fits(clip, t) && !(r.broke && !r.line.length)) return r.at(t);
+    if (r && !r.done && !r.line.length || r?.broke && Date.now() - r.born < 600) return null;          // while a finger moves along the bar: one frame at a time, and then the newest place
     r?.close();
     this[name] = new Reader(clip, t, to, () => this.redraw());
     return null;

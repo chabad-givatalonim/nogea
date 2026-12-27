@@ -12,6 +12,8 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 .load { margin: 18px 4px; color: var(--mute); }
 .load[hidden], .two, #large { display: none; }
 .home .vid { margin-top: 14px; }
+#fine { margin: 28px 4px 0; color: var(--mute); font-size: 14px; text-align: center; }
+#fine a { color: inherit; }
 .back small { display: block; color: var(--mute); font-size: 14px; }
 .back .btn { flex: none; }
 .done img.show { height: min(70vh, 640px); border-radius: 18px; }

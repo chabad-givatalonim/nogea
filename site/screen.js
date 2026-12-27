@@ -110,7 +110,7 @@ async function awake() {
 }
 setInterval(awake, 1500);
 addEventListener('beforeunload', e => { if (coming || S.state?.projects.some(p => /^(working|rendering)$/.test(p.status))) e.preventDefault(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.pid && Q.list.length) pump(); awake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) player?.again(); else if (S.pid && Q.list.length) pump(); awake(); });
 on('brief', b => {
   const P = S.state?.projects ?? [], k = P.findIndex(p => p.id === b.id);
   if (k < 0) return;
@@ -137,7 +137,15 @@ dress = b => {
 };
 { const was = momCard; momCard = (...a) => { const n = was(...a); tidy(n); return n; }; }
 { const was = sample; sample = (b, k, url) => was(b, k, () => bring(url)); }
-{ const was = home; home = () => { was(); const l = $('#low'); if (l) l.textContent = l.textContent.replace('בדיסק', 'במכשיר'); }; }
+{
+  const was = home;
+  home = () => {
+    was();
+    const l = $('#low');
+    l.textContent = l.textContent.replace('בדיסק', 'במכשיר');
+    if (!$('#fine')) $('#list').after(make('<p id="fine">הסרטונים נשארים במכשיר הזה. <a href="credits/" target="_blank" rel="noopener">קרדיטים ורישיונות</a></p>'));
+  };
+}
 find = () => { };                                                         // melodies from Drive: only in the computer program
 
 // ---------- the player: paint() of the finished video on a canvas, and the sound of the cut with the melody already in it ----------

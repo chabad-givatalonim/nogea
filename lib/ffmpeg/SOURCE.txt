@@ -1,0 +1,10 @@
+ffmpeg-core.js and ffmpeg-core.wasm.gz are the unmodified files of the npm package @ffmpeg/core 0.13.0 (single thread; the .wasm file is only gzipped).
+They contain FFmpeg 9.0.2, configured with --enable-gpl, with x264, libvpx, dav1d, LAME, Opus, Vorbis, Theora, libwebp, FreeType, FriBidi, HarfBuzz, libass, zimg and zlib.
+
+Licence: GNU General Public License, version 2 or later. They are distributed here under version 3: ../../credits/GPL-3.txt
+Source code:
+  FFmpeg 9.0.2:                                                          https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+  how it is built, and the libraries with their exact versions:          https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.13.0 (Dockerfile)
+  the package:                                                           https://registry.npmjs.org/@ffmpeg/core/-/core-0.13.0.tgz
+
+This site runs them as a separate program, with ordinary command lines.

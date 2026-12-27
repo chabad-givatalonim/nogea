@@ -35,7 +35,7 @@ export class Feed {
 export const middle = k => (k + 0.5) / FPS - 5e-6;
 
 /** Single frames that fill w x h around the middle of the face, with no zoom: [ImageData] */
-export async function stills(clip, times, w, h) {
+export async function stills(clip, times, w, h, tick = () => {}) {
   const ctx = new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true }), s = Math.max(w / clip.w, h / clip.h), out = [];
   const box = [clamp(clip.w * clip.cx - w / s / 2, 0, clip.w - w / s), (clip.h - h / s) / 2, w / s, h / s];
   ctx.imageSmoothingQuality = 'high';
@@ -44,6 +44,7 @@ export async function stills(clip, times, w, h) {
     for (const i of order) {
       (await feed.next()).draw(ctx, ...box, 0, 0, w, h);
       out[i] = ctx.getImageData(0, 0, w, h);
+      tick();
     }
   } finally { await feed.close(); }
   return out;
@@ -167,19 +168,31 @@ export async function codec(kbps) {
   throw new Error('this browser cannot write such a video');
 }
 
+/** What this browser does to the greys of a film that it draws. Safari shows them lighter, as every player of Apple does, and if they were written down that way they would
+    become lighter once more. So for each value on the canvas: what the clip itself said. null: there is nothing to mend, as in Chrome. grey.mp4: 16 columns, from black to white */
+export async function greys() {
+  const c = await open(await (await fetch(new URL('grey.mp4', import.meta.url))).blob());
+  try {
+    const [im] = await stills(c, [0], 256, 256), seen = Array.from({ length: 16 }, (_, k) => im.data[4 * (256 * 128 + 16 * k + 8) + 1]);
+    if (seen.every((v, k) => Math.abs(v - 17 * k) < 4) || seen.some((v, k) => v <= seen[k - 1])) return null;
+    return Float32Array.from({ length: 256 }, (_, v) => { const k = seen.findIndex(s => s >= v); return k < 0 ? 255 : k ? 17 * (k - 1 + (v - seen[k - 1]) / (seen[k] - seen[k - 1])) : 0; });
+  } finally { c.input.dispose(); }
+}
+
 /** The canvas as the video standard keeps it (BT.709, 16 to 235). Left to themselves, browsers choose other colours, each its own.
-    The graphics chip does it, and the answer is taken two frames later, so that nobody waits for it. */
+    The graphics chip does it, and the answer is taken two frames later, so that nobody waits for it. curve: from greys() */
 export class Colors {
-  constructor(canvas) {
+  constructor(canvas, curve = null) {
     const gl = this.gl = new OffscreenCanvas(W / 4, H * 1.5).getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false });
     if (!gl) throw new Error('no graphics');
     const p = gl.createProgram();
     for (const [kind, text] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(ivec2[3](ivec2(-1, -1), ivec2(3, -1), ivec2(-1, 3))[gl_VertexID], 0, 1); }'], [gl.FRAGMENT_SHADER, `precision highp float;
-      uniform sampler2D pic; out vec4 four;
+      uniform sampler2D pic, curve; out vec4 four;
       const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
-      float y(int x, int r) { return (16.0 + 219.0 * dot(texelFetch(pic, ivec2(x, r), 0).rgb, Y)) / 255.0; }
+      vec3 was(vec3 p) { ${curve ? 'ivec3 k = ivec3(p * 255.0 + 0.5); return vec3(texelFetch(curve, ivec2(k.r, 0), 0).r, texelFetch(curve, ivec2(k.g, 0), 0).r, texelFetch(curve, ivec2(k.b, 0), 0).r) / 255.0;' : 'return p;'} }
+      float y(int x, int r) { return (16.0 + 219.0 * dot(was(texelFetch(pic, ivec2(x, r), 0).rgb), Y)) / 255.0; }
       vec2 c(int x, int r) {                                             // one pair for four pixels
-        vec3 q = texture(pic, vec2(float(2 * x + 1) / ${W}.0, float(2 * r + 1) / ${H}.0)).rgb;
+        vec3 q = was(texture(pic, vec2(float(2 * x + 1) / ${W}.0, float(2 * r + 1) / ${H}.0)).rgb);
         return (128.0 + 224.0 * vec2(q.b - dot(q, Y), q.r - dot(q, Y)) / vec2(1.8556, 1.5748)) / 255.0;
       }
       void main() {
@@ -192,10 +205,14 @@ export class Colors {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('graphics: ' + gl.getProgramInfoLog(p));
     gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    this.canvas = canvas; this.data = new Uint8Array(W * H * 1.5); this.line = [];
+    const texture = (at, soft) => {
+      gl.activeTexture(at); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, soft);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    };
+    if (curve) { texture(gl.TEXTURE1, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 256, 1, 0, gl.RED, gl.FLOAT, curve); gl.uniform1i(gl.getUniformLocation(p, 'curve'), 1); }
+    texture(gl.TEXTURE0, gl.LINEAR);
+    this.canvas = canvas; this.curve = curve; this.data = new Uint8Array(W * H * 1.5); this.line = [];
     this.free = [0, 1, 2].map(() => { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, this.data.length, gl.STREAM_READ); return b; });
   }
   /** Takes the canvas as it is now. Gives the frame that is ready, if there is one */
@@ -218,6 +235,21 @@ export class Colors {
   }
 }
 
+/** The one that record() uses. Each browser and each chip has its own ways, so four colours are tried first, and if they do not come out right it is left to the browser */
+export async function colorsOf(ctx) {
+  try {
+    const curve = await greys().catch(e => void console.warn('greys:', String(e))), colors = new Colors(ctx.canvas, curve), list = [[200, 40, 60], [30, 150, 90], [255, 255, 255], [24, 24, 24]];
+    list.forEach((c, i) => { ctx.fillStyle = `rgb(${c})`; ctx.fillRect(0, i * H / 4, W, H / 4); });
+    colors.push(0);
+    colors.pop().close();
+    for (const [i, c] of list.entries()) {
+      const [r, g, b] = c.map(v => curve ? curve[v] : v), y = 0.2126 * r + 0.7152 * g + 0.0722 * b, row = (i + 0.5) * H / 4, pair = W * H + row / 2 * W + W / 2;
+      if ([[row * W + W / 2, 16 + 219 * y / 255], [pair, 128 + 224 * (b - y) / 1.8556 / 255], [pair + 1, 128 + 224 * (r - y) / 1.5748 / 255]].some(([at, want]) => Math.abs(colors.data[at] - want) > 3)) throw new Error('graphics: other colours');
+    }
+    return colors;
+  } catch (e) { console.warn(String(e)); return null; }
+}
+
 /** Writes the reel: S the scene, clips the talk, media {file: load()}, image(key), sound the AAC track (bytes of an m4a) */
 export async function record(S, { clips, media = {}, image, logo: anim, sound, target, kbps, tick = () => {}, stopped = () => false }) {
   const n = S.segs.reduce((s, [a, b]) => s + b - a, 0), ctx = new OffscreenCanvas(W, H).getContext('2d', { alpha: false });
@@ -230,8 +262,7 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
   out.addVideoTrack(video, { frameRate: FPS, maximumPacketCount: n + 2 });
   out.addAudioTrack(audio, { maximumPacketCount: Math.ceil(n / FPS * 48000 / 1024) + 8 });
   await out.start();
-  let colors = null;
-  try { colors = new Colors(ctx.canvas); } catch (e) { console.warn(String(e)); }
+  const colors = await colorsOf(ctx);
   const add = async frame => { if (!frame) return; const s = new MB.VideoSample(frame); try { await video.add(s); } finally { s.close(); } };
 
   // The frames of the talk that are really seen, for each clip

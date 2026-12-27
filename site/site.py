@@ -211,8 +211,9 @@ class Shown(BaseException):
     """compose.render was reached only to know what the video would show."""
 
 
-def begin():
-    """The engine's modules with the browser behind their doors, and the work that was left in the middle. Called once by worker.js."""
+def begin(most=60):
+    """The engine's modules with the browser behind their doors, and the work that was left in the middle. Called once by worker.js.
+    most: MB of a finished video."""
     import numpy as np
 
     import audio
@@ -406,7 +407,7 @@ def begin():
         if not browser.made(key, str(out)):
             m4a = Path("/nogea/sound.m4a")         # not in the work folder: scene() empties it whenever the screen asks how the video looks
             common.run([FFMPEG, "-y", "-v", "error", "-i", sound, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-t", "%.4f" % (n / FPS), m4a])
-            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(60 * 8000 / (n / FPS)) - 200))          # as in compose.render
+            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(min(max_mb, most) * 8000 / (n / FPS)) - 200))          # as in compose.render
     compose.Layer, compose.Anim, compose.VideoClip, compose.render = Layer, Anim, Opened, render
 
     peek, real_build = [], audio.build

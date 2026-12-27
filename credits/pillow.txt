@@ -1,0 +1,2328 @@
+Pillow 12.2.0, and the libraries that are built into it (FreeType, libjpeg-turbo, libwebp, zlib)
+
+==================== LICENSE
+
+The Python Imaging Library (PIL) is
+
+    Copyright © 1997-2011 by Secret Labs AB
+    Copyright © 1995-2011 by Fredrik Lundh and contributors
+
+Pillow is the friendly PIL fork. It is
+
+    Copyright © 2010 by Jeffrey 'Alex' Clark and contributors
+
+Like PIL, Pillow is licensed under the open source MIT-CMU License:
+
+By obtaining, using, and/or copying this software and/or its associated
+documentation, you agree that you have read, understood, and will comply
+with the following terms and conditions:
+
+Permission to use, copy, modify and distribute this software and its
+documentation for any purpose and without fee is hereby granted,
+provided that the above copyright notice appears in all copies, and that
+both that copyright notice and this permission notice appear in supporting
+documentation, and that the name of Secret Labs AB or the author not be
+used in advertising or publicity pertaining to distribution of the software
+without specific, written prior permission.
+
+SECRET LABS AB AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+IN NO EVENT SHALL SECRET LABS AB OR THE AUTHOR BE LIABLE FOR ANY SPECIAL,
+INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+
+
+Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved.
+This software is based in part on the work of the Independent JPEG Group.
+
+==================== FreeType
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: FreeType
+Upstream-Contact: freetype-devel@nongnu.org
+Source: https://freetype.org/download.html
+Files-Excluded: docs/reference/assets/javascripts
+Comment: The files in this path have been removed because they are minified
+         JavaScript files and are incompatible with the DFSG.
+
+Files: *
+Copyright: 1996-2023 David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: vms_make.com
+Copyright: 1996-2023 David Turner, Robert Wilhelm and Werner Lemberg
+           2001, 2002 Francesco Zappa Nardelli
+           2010-2019 Joel Klinghed
+License: FTL and Expat
+
+Files: builds/amiga/*
+Copyright: 2005-2023 Werner Lemberg and Detlef Würkner
+License: FTL
+
+Files: builds/amiga/src/base/*
+Copyright: 1996-2023 David Turner, Robert Wilhelm, Werner Lemberg and Detlef Würkner
+License: FTL
+
+Files: builds/cmake/FindHarfBuzz.cmake
+Copyright: 2012 Intel Corporation
+           2019 Sony Interactive Entertainment Inc.
+License: BSD-3-Clause
+
+Files: builds/mac/ftmac.c
+       include/freetype/ftmac.h
+       src/base/ftmac.c
+Copyright: 1996-2023 Just van Rossum, David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: builds/unix/ax_compare_version.m4
+Copyright: 2008 Tim Toolan
+License: FSFAP
+
+Files: builds/unix/ax_prog_python_version.m4
+Copyright: 2009 Francesco Salvestrini
+License: FSFAP
+
+Files: builds/unix/ax_pthread.m4
+Copyright: 2008 Steven G. Johnson
+           2011 Daniel Richard G.
+           2019 Marc Stevens
+License: GPL-3+
+
+Files: builds/unix/install-sh
+Copyright: 1994 X Consortium
+License: Expat
+
+Files: builds/unix/pkg.m4
+Copyright: 2004 Scott James Remnant <scott@netsplit.com>
+License: GPL-2+
+
+Files: debian/*
+Copyright: 1996-2019 Christoph Lameter, Anthony Fok, Steve Langasek, et al.
+           2018-2023 Hugh McMaster
+License: GPL-2+
+
+Files: docs/DOCGUIDE
+       src/sfnt/sfwoff2.c
+       src/sfnt/sfwoff2.h
+       src/sfnt/woff2tags.c
+       src/sfnt/woff2tags.h
+Copyright: 2018-2023 Nikhil Ramakrishnan, David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: docs/INSTALL.CROSS
+       ft2demos/mac/ftoldmac.c
+Copyright: 1996-2023 Suzuki Toshiya, David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: docs/reference/*
+Copyright: The FreeType Project
+License: FTL
+
+Files: ft2demos/graph/beos/grbeos.cpp
+Copyright: 2001-2023 Michael Pfeiffer
+License: FTL
+
+Files: ft2demos/graph/graph.h
+       ft2demos/graph/grdevice.h
+       ft2demos/graph/grobjs.h
+       ft2demos/graph/grtypes.h
+Copyright: 1999-2023 The FreeType Development Team
+License: FTL
+
+Files: ft2demos/graph/grswizzle.c
+Copyright: None
+License: Public-Domain
+         "this filtering code is explicitly placed in the public domain !!"
+
+Files: ft2demos/graph/mac/grmac.c
+Copyright: 1999-2023 Just van Rossum, Antoine Leca,
+                     David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: ft2demos/graph/win32/grwin32.c
+       ft2demos/graph/win32/grwin32.h
+       ft2demos/graph/x11/grx11.c
+       ft2demos/graph/x11/grx11.h
+Copyright: 1999-2023 Antoine Leca, David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: ft2demos/mac/getargv.c
+Copyright: 1991-2023 Stichting Mathematisch Centrum
+License: MIT-SMC
+
+Files: ft2demos/meson_options.txt
+Copyright: 2022-2023 David Turner, Robert Wilhelm, Werner Lemberg and Charlie Jiang
+License: FTL
+
+Files: ft2demos/src/ftinspect/ftinspect.cpp
+       ft2demos/src/ftinspect/maingui.cpp
+       ft2demos/src/ftinspect/maingui.hpp
+       ft2demos/src/ftinspect/engine/engine.cpp
+       ft2demos/src/ftinspect/engine/engine.hpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphbitmap.cpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphbitmap.hpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphoutline.cpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphoutline.hpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphpointnumbers.cpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphpointnumbers.hpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphpoints.cpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphpoints.hpp
+       ft2demos/src/ftinspect/glyphcomponents/grid.cpp
+       ft2demos/src/ftinspect/glyphcomponents/grid.hpp
+       ft2demos/src/ftinspect/widgets/customwidgets.cpp
+       ft2demos/src/ftinspect/widgets/customwidgets.hpp
+       src/tools/update-copyright-year
+Copyright: 2015-2023 Werner Lemberg
+License: FTL
+
+Files: ft2demos/src/ftinspect/engine/charmap.cpp
+       ft2demos/src/ftinspect/engine/charmap.hpp
+       ft2demos/src/ftinspect/engine/fontfilemanager.cpp
+       ft2demos/src/ftinspect/engine/fontfilemanager.hpp
+       ft2demos/src/ftinspect/engine/fontinfo.cpp
+       ft2demos/src/ftinspect/engine/fontinfo.hpp
+       ft2demos/src/ftinspect/engine/fontinfonamesmapping.cpp
+       ft2demos/src/ftinspect/engine/mmgx.cpp
+       ft2demos/src/ftinspect/engine/mmgx.hpp
+       ft2demos/src/ftinspect/engine/paletteinfo.cpp
+       ft2demos/src/ftinspect/engine/paletteinfo.hpp
+       ft2demos/src/ftinspect/engine/rendering.cpp
+       ft2demos/src/ftinspect/engine/rendering.hpp
+       ft2demos/src/ftinspect/engine/stringrenderer.cpp
+       ft2demos/src/ftinspect/engine/stringrenderer.hpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphcontinuous.cpp
+       ft2demos/src/ftinspect/glyphcomponents/glyphcontinuous.hpp
+       ft2demos/src/ftinspect/glyphcomponents/graphicsdefault.cpp
+       ft2demos/src/ftinspect/glyphcomponents/graphicsdefault.hpp
+       ft2demos/src/ftinspect/models/customcomboboxmodels.cpp
+       ft2demos/src/ftinspect/models/customcomboboxmodels.hpp
+       ft2demos/src/ftinspect/models/fontinfomodels.cpp
+       ft2demos/src/ftinspect/models/fontinfomodels.hpp
+       ft2demos/src/ftinspect/panels/abstracttab.hpp
+       ft2demos/src/ftinspect/panels/comparator.cpp
+       ft2demos/src/ftinspect/panels/comparator.hpp
+       ft2demos/src/ftinspect/panels/continuous.cpp
+       ft2demos/src/ftinspect/panels/continuous.hpp
+       ft2demos/src/ftinspect/panels/glyphdetails.cpp
+       ft2demos/src/ftinspect/panels/glyphdetails.hpp
+       ft2demos/src/ftinspect/panels/info.cpp
+       ft2demos/src/ftinspect/panels/info.hpp
+       ft2demos/src/ftinspect/panels/settingpanel.cpp
+       ft2demos/src/ftinspect/panels/settingpanel.hpp
+       ft2demos/src/ftinspect/panels/settingpanelmmgx.cpp
+       ft2demos/src/ftinspect/panels/settingpanelmmgx.hpp
+       ft2demos/src/ftinspect/panels/singular.cpp
+       ft2demos/src/ftinspect/panels/singular.hpp
+       ft2demos/src/ftinspect/uihelper.cpp
+       ft2demos/src/ftinspect/uihelper.hpp
+       ft2demos/src/ftinspect/widgets/charmapcombobox.cpp
+       ft2demos/src/ftinspect/widgets/charmapcombobox.hpp
+       ft2demos/src/ftinspect/widgets/fontsizeselector.cpp
+       ft2demos/src/ftinspect/widgets/fontsizeselector.hpp
+       ft2demos/src/ftinspect/widgets/glyphindexselector.cpp
+       ft2demos/src/ftinspect/widgets/glyphindexselector.hpp
+       ft2demos/src/ftinspect/widgets/tripletselector.cpp
+       ft2demos/src/ftinspect/widgets/tripletselector.hpp
+Copyright: 2022-2023 Charlie Jiang
+License: FTL
+
+Files: ft2demos/src/ftsdf.c
+Copyright: 2021-2023 David Turner, Robert Wilhelm, Werner Lemberg and Anuj Verma
+License: FTL
+
+Files: ft2demos/src/md5.c
+       ft2demos/src/md5.h
+Copyright: None
+License: Public-Domain
+         "No copyright is claimed, and the software is hereby placed in the public domain."
+
+Files: ft2demos/src/mlgetopt.c
+       ft2demos/src/mlgetopt.h
+Copyright: None
+License: Public-Domain
+         "This code is hereby expressly placed in the public domain."
+
+Files: ft2demos/src/rsvg-port.c
+       ft2demos/src/rsvg-port.h
+Copyright: 2022-2023 David Turner, Robert Wilhelm, Werner Lemberg and Moazin Khatti
+License: FTL
+
+Files: ft2docs/docs/tutorial/example2.cpp
+       ft2docs/docs/tutorial/example3.cpp
+       ft2docs/docs/tutorial/example4.cpp
+Copyright: None
+License: Public-Domain
+         "Public domain."
+
+Files: ft2docs/docs/tutorial/example5.cpp
+Copyright: 2016-2018 Static Jobs LLC
+License: Expat
+
+Files: include/freetype/ftbzip2.h
+       src/bzip2/*
+Copyright: 2010-2023 Joel Klinghed
+License: FTL
+
+Files: include/freetype/ftcid.h
+       include/freetype/internal/services/svcid.h
+       src/base/ftcid.c
+Copyright: 2007-2023 Derek Clegg and Michael Toftdal
+License: FTL
+
+Files: include/freetype/ftgxval.h
+       include/freetype/internal/services/svgxval.h
+       include/freetype/internal/services/svttcmap.h
+       src/base/ftgxval.c
+Copyright: 2003-2023 Masatake Yamato, Red Hat K.K.,
+                     David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: include/freetype/internal/fthash.h
+       src/base/fthash.c
+Copyright: 2000 Computing Research Labs, New Mexico State University
+           2001-2015 Francesco Zappa Nardelli
+License: Expat
+
+
+Files: include/freetype/internal/ftmmtypes.h
+Copyright: 2022-2023 David Turner, Robert Wilhelm, Werner Lemberg,
+                     George Williams and Dominik Röttsches
+License: FTL
+
+Files: include/freetype/internal/ftrfork.h
+       src/base/ftrfork.c
+Copyright: 2004-2023 Masatake Yamato and Redhat K.K.
+License: FTL
+
+Files: include/freetype/internal/svginterface.h
+       include/freetype/otsvg.h
+       src/sfnt/ttsvg.c
+       src/sfnt/ttsvg.h
+       src/svg/ftsvg.c
+       src/svg/ftsvg.h
+       src/svg/module.mk
+       src/svg/rules.mk
+       src/svg/svg.c
+       src/svg/svgtypes.h
+Copyright: 2022-2023 David Turner, Robert Wilhelm, Werner Lemberg and Moazin Khatti
+License: FTL
+
+Files: include/freetype/internal/services/svmm.h
+       src/cff/cffdrivr.c
+Copyright: 1996-2023 David Turner, Robert Wilhelm, Werner Lemberg and Dominik Röttsches
+License: FTL
+
+Files: src/sfnt/ttcmapc.h
+Copyright: 2009-2023 Oran Agra and Mickey Gabel
+License: FTL
+
+Files: ft2demos/graph/gblender.h
+       include/freetype/internal/services/svttglyf.h
+       src/base/ftpatent.c
+       src/lzw/ftzopen.c
+       src/lzw/ftzopen.h
+Copyright: 2002-2023 David Turner
+License: FTL
+
+Files: include/dlg/*
+       src/dlg/dlg.c
+Copyright: 2019 nyorain
+License: BSL-1.0
+
+Files: src/autofit/afindic.c
+       src/autofit/afindic.h
+Copyright: 2007-2023 Rahul Bhalerao
+License: FTL
+
+Files: src/autofit/ft-hb.c
+       src/autofit/ft-hb.h
+Copyright: 2009, 2023 Red Hat, Inc.
+           2015 Google, Inc.
+License: MIT-Modern-Variant
+
+Files: src/base/ftbase.h
+Copyright: 2008-2023 David Turner, Robert Wilhelm, Werner Lemberg and Suzuki Toshiya
+License: FTL
+
+Files: src/base/fterrors.c
+Copyright: 2018-2023 Armin Hasitzka, David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: src/base/md5.c
+       src/base/md5.h
+Copyright: None
+License: Public-Domain
+         "No copyright is claimed, and the software is hereby placed in the public domain."
+
+Files: src/bdf/bdf.c
+       src/bdf/bdfdrivr.c
+       src/bdf/bdfdrivr.h
+       src/bdf/bdferror.h
+       src/bdf/module.mk
+       src/bdf/README
+       src/bdf/rules.mk
+       src/pcf/module.mk
+       src/pcf/pcf.c
+       src/pcf/pcf.h
+       src/pcf/pcfdrivr.c
+       src/pcf/pcfdrivr.h
+       src/pcf/pcfread.c
+       src/pcf/pcfread.h
+       src/pcf/pcfutil.h
+       src/pcf/README
+       src/pcf/rules.mk
+Copyright: 2000-2014 Francesco Zappa Nardelli
+License: Expat
+
+Files: src/bdf/bdf.h
+       src/bdf/bdflib.c
+Copyright: 2000 Computing Research Labs, New Mexico State University
+           2001-2014 Francesco Zappa Nardelli
+License: Expat
+
+Files: src/gxvalid/*
+Copyright: 2004-2023 Suzuki Toshiya, Masatake Yamato, Red Hat K.K.,
+                     David Turner, Robert Wilhelm and Werner Lemberg
+License: FTL
+
+Files: src/gxvalid/gxvfgen.c
+Copyright: 2004-2023 Masatake Yamato and Redhat K.K.
+License: FTL
+
+Files: src/gzip/adler32.c
+       src/gzip/crc32.c
+       src/gzip/gzguts.h
+       src/gzip/inffast.c
+       src/gzip/inffast.h
+       src/gzip/inflate.c
+       src/gzip/inflate.h
+       src/gzip/inftrees.c
+       src/gzip/inftrees.h
+Copyright: 1995-2022 Mark Adler
+License: Zlib
+
+Files: src/gzip/ftzconf.h
+       src/gzip/zlib.h
+       src/gzip/zutil.h
+Copyright: 1995-2022 Jean-loup Gailly and Mark Adler
+License: Zlib
+
+Files: src/gzip/zutil.c
+Copyright: 1995-2017 Jean-loup Gailly
+License: Zlib
+
+Files: src/lzw/ftlzw.c
+       src/lzw/rules.mk
+Copyright: 2004-2023 Albert Chin-A-Young
+License: FTL
+
+Files: src/pcf/pcfutil.c
+Copyright: 1990, 1994, 1998 The Open Group
+License: OpenGroup-MIT
+
+Files: src/psaux/psarrst.c
+       src/psaux/psarrst.h
+       src/psaux/psblues.c
+       src/psaux/psblues.h
+       src/psaux/pserror.c
+       src/psaux/pserror.h
+       src/psaux/psfixed.h
+       src/psaux/psfont.c
+       src/psaux/psfont.h
+       src/psaux/psft.c
+       src/psaux/psft.h
+       src/psaux/psglue.h
+       src/psaux/pshints.c
+       src/psaux/pshints.h
+       src/psaux/psintrp.c
+       src/psaux/psintrp.h
+       src/psaux/psread.c
+       src/psaux/psread.h
+       src/psaux/psstack.c
+       src/psaux/psstack.h
+       src/psaux/pstypes.h
+Copyright: 2006-2014 Adobe Systems Incorporated
+License: FTL
+
+Files: src/sfnt/pngshim.c
+       src/sfnt/pngshim.h
+Copyright: 2013-2023 Google, Inc.
+License: FTL
+
+Files: src/sfnt/ttcolr.c
+Copyright: 2018-2023 David Turner, Robert Wilhelm, Dominik Röttsches and Werner Lemberg
+License: FTL
+
+Files: src/sfnt/ttsbit.c
+Copyright: 2005-2023 David Turner, Robert Wilhelm and Werner Lemberg
+           2013 Google, Inc.
+License: FTL
+
+Files: src/tools/apinames.c
+       src/tools/chktrcmp.py
+Copyright: None
+License: Public-Domain
+         "This code is explicitly placed into the public domain."
+
+Files: src/tools/ftrandom/ftrandom.c
+Copyright: 2005, 2007, 2008, 2013 George Williams
+License: BSD-3-Clause
+
+Files: src/tools/vms_shorten_symbol.c
+Copyright: 2010, 2017 Craig A. Berry
+License: Expat
+
+Files: src/truetype/ttgxvar.c
+       src/truetype/ttgxvar.h
+Copyright: 2004-2023 David Turner, Robert Wilhelm, Werner Lemberg and George Williams
+License: FTL
+
+Files: src/type42/t42drivr.c
+       src/type42/t42drivr.h
+       src/type42/t42objs.c
+       src/type42/t42objs.h
+       src/type42/t42parse.c
+       src/type42/t42parse.h
+       src/type42/t42types.h
+Copyright: 2002-2023 Roberto Alameda
+License: FTL
+
+Files: src/winfonts/winfnt.c
+Copyright: 1996-2023 David Turner, Robert Wilhelm and Werner Lemberg
+           2003 Huw D M Davies for Codeweavers
+           2007 Dmitry Timoshkov for Codeweavers
+License: FTL
+
+Files: src/winfonts/winfnt.h
+Copyright: 1996-2023 David Turner, Robert Wilhelm and Werner Lemberg
+           2007 Dmitry Timoshkov for Codeweavers
+License: FTL
+
+License: BSD-3-Clause
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+ .
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+ .
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+ .
+  3. Neither the name of the copyright holder nor the names of its contributors
+     may be used to endorse or promote products derived from this software
+     without specific prior written permission.
+ .
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+  LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+  THE POSSIBILITY OF SUCH DAMAGE.
+
+License: BSL-1.0
+  Permission is hereby granted, free of charge, to any person or organization
+  obtaining a copy of the software and accompanying documentation covered by
+  this license (the "Software") to use, reproduce, display, distribute,
+  execute, and transmit the Software, and to prepare derivative works of the
+  Software, and to permit third-parties to whom the Software is furnished to
+  do so, all subject to the following:
+ .
+  The copyright notices in the Software and this entire statement, including
+  the above license grant, this restriction and the following disclaimer,
+  must be included in all copies of the Software, in whole or in part, and
+  all derivative works of the Software, unless such copies or derivative
+  works are solely in the form of machine-executable object code generated by
+  a source language processor.
+ .
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+  SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+  FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.
+
+License: Expat
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+ .
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+ .
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+License: FSFAP
+  Copying and distribution of this file, with or without modification,
+  are permitted in any medium without royalty provided the copyright
+  notice and this notice are preserved. This file is offered as-is,
+  without any warranty.
+
+License: FTL
+                    The FreeType Project LICENSE
+                    ----------------------------
+ .
+                            2006-Jan-27
+ .
+                    Copyright 1996-2002, 2006 by
+          David Turner, Robert Wilhelm, and Werner Lemberg
+ .
+ .
+ .
+ Introduction
+ ============
+ .
+  The FreeType  Project is distributed in  several archive packages;
+  some of them may contain, in addition to the FreeType font engine,
+  various tools and  contributions which rely on, or  relate to, the
+  FreeType Project.
+ .
+  This  license applies  to all  files found  in such  packages, and
+  which do not  fall under their own explicit  license.  The license
+  affects  thus  the  FreeType   font  engine,  the  test  programs,
+  documentation and makefiles, at the very least.
+ .
+  This  license   was  inspired  by  the  BSD,   Artistic,  and  IJG
+  (Independent JPEG  Group) licenses, which  all encourage inclusion
+  and  use of  free  software in  commercial  and freeware  products
+  alike.  As a consequence, its main points are that:
+ .
+    o We don't promise that this software works. However, we will be
+      interested in any kind of bug reports. (`as is' distribution)
+ .
+    o You can  use this software for whatever you  want, in parts or
+      full form, without having to pay us. (`royalty-free' usage)
+ .
+    o You may not pretend that  you wrote this software.  If you use
+      it, or  only parts of it,  in a program,  you must acknowledge
+      somewhere  in  your  documentation  that  you  have  used  the
+      FreeType code. (`credits')
+ .
+  We  specifically  permit  and  encourage  the  inclusion  of  this
+  software, with  or without modifications,  in commercial products.
+  We  disclaim  all warranties  covering  The  FreeType Project  and
+  assume no liability related to The FreeType Project.
+ .
+ .
+  Finally,  many  people  asked  us  for  a  preferred  form  for  a
+  credit/disclaimer to use in compliance with this license.  We thus
+  encourage you to use the following text:
+ .
+   """
+    Portions of this software are copyright © <year> The FreeType
+    Project (www.freetype.org).  All rights reserved.
+   """
+ .
+  Please replace <year> with the value from the FreeType version you
+  actually use.
+ .
+ .
+ Legal Terms
+ ===========
+ .
+  0. Definitions
+  --------------
+ .
+  Throughout this license,  the terms `package', `FreeType Project',
+  and  `FreeType  archive' refer  to  the  set  of files  originally
+  distributed  by the  authors  (David Turner,  Robert Wilhelm,  and
+  Werner Lemberg) as the `FreeType Project', be they named as alpha,
+  beta or final release.
+ .
+  `You' refers to  the licensee, or person using  the project, where
+  `using' is a generic term including compiling the project's source
+  code as  well as linking it  to form a  `program' or `executable'.
+  This  program is  referred to  as  `a program  using the  FreeType
+  engine'.
+ .
+  This  license applies  to all  files distributed  in  the original
+  FreeType  Project,   including  all  source   code,  binaries  and
+  documentation,  unless  otherwise  stated   in  the  file  in  its
+  original, unmodified form as  distributed in the original archive.
+  If you are  unsure whether or not a particular  file is covered by
+  this license, you must contact us to verify this.
+ .
+  The FreeType  Project is copyright (C) 1996-2000  by David Turner,
+  Robert Wilhelm, and Werner Lemberg.  All rights reserved except as
+  specified below.
+ .
+  1. No Warranty
+  --------------
+ .
+  THE FREETYPE PROJECT  IS PROVIDED `AS IS' WITHOUT  WARRANTY OF ANY
+  KIND, EITHER  EXPRESS OR IMPLIED,  INCLUDING, BUT NOT  LIMITED TO,
+  WARRANTIES  OF  MERCHANTABILITY   AND  FITNESS  FOR  A  PARTICULAR
+  PURPOSE.  IN NO EVENT WILL ANY OF THE AUTHORS OR COPYRIGHT HOLDERS
+  BE LIABLE  FOR ANY DAMAGES CAUSED  BY THE USE OR  THE INABILITY TO
+  USE, OF THE FREETYPE PROJECT.
+ .
+  2. Redistribution
+  -----------------
+ .
+  This  license  grants  a  worldwide, royalty-free,  perpetual  and
+  irrevocable right  and license to use,  execute, perform, compile,
+  display,  copy,   create  derivative  works   of,  distribute  and
+  sublicense the  FreeType Project (in  both source and  object code
+  forms)  and  derivative works  thereof  for  any  purpose; and  to
+  authorize others  to exercise  some or all  of the  rights granted
+  herein, subject to the following conditions:
+ .
+    o Redistribution of  source code  must retain this  license file
+      (`FTL.TXT') unaltered; any  additions, deletions or changes to
+      the original  files must be clearly  indicated in accompanying
+      documentation.   The  copyright   notices  of  the  unaltered,
+      original  files must  be  preserved in  all  copies of  source
+      files.
+ .
+    o Redistribution in binary form must provide a  disclaimer  that
+      states  that  the software is based in part of the work of the
+      FreeType Team,  in  the  distribution  documentation.  We also
+      encourage you to put an URL to the FreeType web page  in  your
+      documentation, though this isn't mandatory.
+ .
+  These conditions  apply to any  software derived from or  based on
+  the FreeType Project,  not just the unmodified files.   If you use
+  our work, you  must acknowledge us.  However, no  fee need be paid
+  to us.
+ .
+  3. Advertising
+  --------------
+ .
+  Neither the  FreeType authors and  contributors nor you  shall use
+  the name of the  other for commercial, advertising, or promotional
+  purposes without specific prior written permission.
+ .
+  We suggest,  but do not require, that  you use one or  more of the
+  following phrases to refer  to this software in your documentation
+  or advertising  materials: `FreeType Project',  `FreeType Engine',
+  `FreeType library', or `FreeType Distribution'.
+ .
+  As  you have  not signed  this license,  you are  not  required to
+  accept  it.   However,  as  the FreeType  Project  is  copyrighted
+  material, only  this license, or  another one contracted  with the
+  authors, grants you  the right to use, distribute,  and modify it.
+  Therefore,  by  using,  distributing,  or modifying  the  FreeType
+  Project, you indicate that you understand and accept all the terms
+  of this license.
+ .
+  4. Contacts
+  -----------
+ .
+  There are two mailing lists related to FreeType:
+ .
+    o freetype@nongnu.org
+ .
+      Discusses general use and applications of FreeType, as well as
+      future and  wanted additions to the  library and distribution.
+      If  you are looking  for support,  start in  this list  if you
+      haven't found anything to help you in the documentation.
+ .
+    o freetype-devel@nongnu.org
+ .
+      Discusses bugs,  as well  as engine internals,  design issues,
+      specific licenses, porting, etc.
+ .
+  Our home page can be found at
+ .
+    https://www.freetype.org
+ .
+ .
+
+License: GPL-2+
+  This program is free software; you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation; either version 2 of the License, or
+  (at your option) any later version.
+ .
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+ .
+  You should have received a copy of the GNU General Public License
+  along with this program;  if not, write to the Free Software
+  Foundation, Inc., 51 Franklin St, Fifth Floor, Boston,
+  MA 02110-1301, USA.
+ .
+  On Debian GNU/Linux systems, the complete text of the GNU General
+  Public License version 2 can be found in
+  `/usr/share/common-licenses/GPL-2'.
+
+License: GPL-3+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+ .
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+ .
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ .
+  On Debian GNU/Linux systems, the complete text of the GNU General
+  Public License version 3 can be found in
+  `/usr/share/common-licenses/GPL-3'.
+
+License: MIT-Modern-Variant
+  Permission is hereby granted, without written agreement and without
+  license or royalty fees, to use, copy, modify, and distribute this
+  software and its documentation for any purpose, provided that the
+  above copyright notice and the following two paragraphs appear in
+  all copies of this software.
+ .
+  IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE TO ANY PARTY FOR
+  DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES
+  ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS DOCUMENTATION, EVEN
+  IF THE COPYRIGHT HOLDER HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH
+  DAMAGE.
+ .
+  THE COPYRIGHT HOLDER SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING,
+  BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+  FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS
+  ON AN "AS IS" BASIS, AND THE COPYRIGHT HOLDER HAS NO OBLIGATION TO
+  PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+
+License: MIT-SMC
+  Permission to use, copy, modify, and distribute this software and its
+  documentation for any purpose and without fee is hereby granted,
+  provided that the above copyright notice appear in all copies and that
+  both that copyright notice and this permission notice appear in
+  supporting documentation, and that the names of Stichting Mathematisch
+  Centrum or CWI not be used in advertising or publicity pertaining to
+  distribution of the software without specific, written prior permission.
+ .
+  STICHTING MATHEMATISCH CENTRUM DISCLAIMS ALL WARRANTIES WITH REGARD TO
+  THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+  FITNESS, IN NO EVENT SHALL STICHTING MATHEMATISCH CENTRUM BE LIABLE
+  FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
+  OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+License: OpenGroup-MIT
+  Permission to use, copy, modify, distribute, and sell this software and its
+  documentation for any purpose is hereby granted without fee, provided that
+  the above copyright notice appear in all copies and that both that
+  copyright notice and this permission notice appear in supporting
+  documentation.
+ .
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+ .
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+  OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+  AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+  CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ .
+  Except as contained in this notice, the name of The Open Group shall not be
+  used in advertising or otherwise to promote the sale, use or other dealings
+  in this Software without prior written authorization from The Open Group.
+
+License: Zlib
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the authors be held liable for any damages
+  arising from the use of this software.
+ .
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+ .
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+
+==================== libjpeg-turbo
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: libjpeg-turbo
+Source: https://github.com/libjpeg-turbo/libjpeg-turbo
+
+Files: BUILDING.md
+ CMakeLists.txt
+ ChangeLog.md
+ LICENSE.md
+ README.ijg
+ README.md
+ change.log
+ cjpeg.1
+ cmakescripts/BuildPackages.cmake
+ cmakescripts/PackageInfo.cmake
+ cmakescripts/cmake_uninstall.cmake.in
+ cmakescripts/testclean.cmake
+ croptest.in
+ djpeg.1
+ doc/html/annotated.html
+ doc/html/bc_s.png
+ doc/html/bdwn.png
+ doc/html/classes.html
+ doc/html/closed.png
+ doc/html/doc.png
+ doc/html/doxygen-extra.css
+ doc/html/doxygen.css
+ doc/html/doxygen.svg
+ doc/html/folderclosed.png
+ doc/html/folderopen.png
+ doc/html/functions.html
+ doc/html/functions_vars.html
+ doc/html/group___turbo_j_p_e_g.html
+ doc/html/index.html
+ doc/html/modules.html
+ doc/html/nav_f.png
+ doc/html/nav_g.png
+ doc/html/nav_h.png
+ doc/html/open.png
+ doc/html/search/all_0.html
+ doc/html/search/all_0.js
+ doc/html/search/all_1.html
+ doc/html/search/all_1.js
+ doc/html/search/all_2.html
+ doc/html/search/all_2.js
+ doc/html/search/all_3.html
+ doc/html/search/all_3.js
+ doc/html/search/all_4.html
+ doc/html/search/all_4.js
+ doc/html/search/all_5.html
+ doc/html/search/all_5.js
+ doc/html/search/all_6.html
+ doc/html/search/all_6.js
+ doc/html/search/all_7.html
+ doc/html/search/all_7.js
+ doc/html/search/all_8.html
+ doc/html/search/all_8.js
+ doc/html/search/all_9.html
+ doc/html/search/all_9.js
+ doc/html/search/classes_0.html
+ doc/html/search/classes_0.js
+ doc/html/search/close.svg
+ doc/html/search/enums_0.html
+ doc/html/search/enums_0.js
+ doc/html/search/enumvalues_0.html
+ doc/html/search/enumvalues_0.js
+ doc/html/search/functions_0.html
+ doc/html/search/functions_0.js
+ doc/html/search/groups_0.html
+ doc/html/search/groups_0.js
+ doc/html/search/mag_sel.svg
+ doc/html/search/nomatches.html
+ doc/html/search/search.css
+ doc/html/search/search_l.png
+ doc/html/search/search_m.png
+ doc/html/search/search_r.png
+ doc/html/search/searchdata.js
+ doc/html/search/typedefs_0.html
+ doc/html/search/typedefs_0.js
+ doc/html/search/variables_0.html
+ doc/html/search/variables_0.js
+ doc/html/search/variables_1.html
+ doc/html/search/variables_1.js
+ doc/html/search/variables_2.html
+ doc/html/search/variables_2.js
+ doc/html/search/variables_3.html
+ doc/html/search/variables_3.js
+ doc/html/search/variables_4.html
+ doc/html/search/variables_4.js
+ doc/html/search/variables_5.html
+ doc/html/search/variables_5.js
+ doc/html/search/variables_6.html
+ doc/html/search/variables_6.js
+ doc/html/search/variables_7.html
+ doc/html/search/variables_7.js
+ doc/html/search/variables_8.html
+ doc/html/search/variables_8.js
+ doc/html/search/variables_9.html
+ doc/html/search/variables_9.js
+ doc/html/splitbar.png
+ doc/html/structtjregion.html
+ doc/html/structtjscalingfactor.html
+ doc/html/structtjtransform.html
+ doc/html/sync_off.png
+ doc/html/sync_on.png
+ doc/html/tabs.css
+ doc/html/tab_a.png
+ doc/html/tab_b.png
+ doc/html/tab_h.png
+ doc/html/tab_s.png
+ doxygen-extra.css
+ doxygen.config
+ example.txt
+ fuzz/CMakeLists.txt
+ fuzz/build.sh
+ java/CMakeLists.txt
+ java/MANIFEST.MF
+ java/README
+ java/doc/allclasses-frame.html
+ java/doc/allclasses-noframe.html
+ java/doc/constant-values.html
+ java/doc/deprecated-list.html
+ java/doc/help-doc.html
+ java/doc/index-all.html
+ java/doc/index.html
+ java/doc/org/libjpegturbo/turbojpeg/TJ.html
+ java/doc/org/libjpegturbo/turbojpeg/TJCompressor.html
+ java/doc/org/libjpegturbo/turbojpeg/TJCustomFilter.html
+ java/doc/org/libjpegturbo/turbojpeg/TJDecompressor.html
+ java/doc/org/libjpegturbo/turbojpeg/TJException.html
+ java/doc/org/libjpegturbo/turbojpeg/TJScalingFactor.html
+ java/doc/org/libjpegturbo/turbojpeg/TJTransform.html
+ java/doc/org/libjpegturbo/turbojpeg/TJTransformer.html
+ java/doc/org/libjpegturbo/turbojpeg/YUVImage.html
+ java/doc/org/libjpegturbo/turbojpeg/package-frame.html
+ java/doc/org/libjpegturbo/turbojpeg/package-summary.html
+ java/doc/org/libjpegturbo/turbojpeg/package-tree.html
+ java/doc/overview-tree.html
+ java/doc/package-list
+ java/doc/resources/background.gif
+ java/doc/resources/tab.gif
+ java/doc/resources/titlebar.gif
+ java/doc/resources/titlebar_end.gif
+ java/doc/script.js
+ java/doc/serialized-form.html
+ java/doc/stylesheet.css
+ jconfig.h.in
+ jconfigint.h.in
+ jpeg_nbits_table.h
+ jpegtran.1
+ jversion.h.in
+ libjpeg.map.in
+ md5/CMakeLists.txt
+ rdjpgcom.1
+ release/Config.cmake.in
+ release/Distribution.xml.in
+ release/License.rtf
+ release/ReadMe.txt
+ release/Welcome.rtf.in
+ release/deb-control.in
+ release/installer.nsi.in
+ release/libjpeg.pc.in
+ release/libturbojpeg.pc.in
+ release/makedpkg.in
+ release/makemacpkg.in
+ release/makerpm.in
+ release/makesrpm.in
+ release/maketarball.in
+ release/rpm.spec.in
+ sharedlib/CMakeLists.txt
+ simd/CMakeLists.txt
+ simd/nasm/jsimdcfg.inc
+ simd/nasm/jsimdcfg.inc.h
+ testimages/nightshot_iso_100.bmp
+ testimages/nightshot_iso_100.txt
+ testimages/test.scan
+ testimages/test1.icc
+ testimages/test2.icc
+ testimages/testimgari.jpg
+ testimages/testimgint.jpg
+ testimages/testorig.jpg
+ testimages/testorig.ppm
+ testimages/testorig12.jpg
+ testimages/vgl_5674_0098.bmp
+ testimages/vgl_6434_0018a.bmp
+ testimages/vgl_6548_0026a.bmp
+ tjbenchtest.in
+ tjbenchtest.java.in
+ tjexampletest.in
+ tjexampletest.java.in
+ turbojpeg-mapfile
+ turbojpeg-mapfile.jni
+ usage.txt
+ win/gcc/projectTargets-release.cmake.in
+ win/jconfig.h.in
+ win/jpeg.rc.in
+ win/jpeg62-memsrcdst.def
+ win/jpeg62.def
+ win/jpeg7-memsrcdst.def
+ win/jpeg7.def
+ win/jpeg8.def
+ win/projectTargets.cmake.in
+ win/turbojpeg.rc.in
+ win/vc/projectTargets-release.cmake.in
+ wizard.txt
+ wrjpgcom.1
+Copyright: 1991-2020, Thomas G. Lane, Guido Vollbeding
+           1999-2006, MIYASAKA Masaru
+           2009-2023, D. R. Commander
+           2009-2011, Nokia Corporation and/or its subsidiary(-ies)
+           2009, 2012, Pierre Ossman for Cendio AB
+           2011-2016, Siarhei Siamashka
+           2013-2014, Linaro Limited
+           2013-2014, MIPS Technologies, Inc.
+           2015-2016, 2018 Matthieu Darbois
+           2015, 2020, Google, Inc.
+           2015, Intel Corporation
+           2019-2020, Arm Limited
+License: BSD-BY-LC-NE
+Comment:
+ Assuming main license, no license specified.
+
+Files: cderror.h
+ cdjpeg.c
+ cdjpeg.h
+ cjpeg.c
+ jcapimin.c
+ jccolext.c
+ jchuff.h
+ jcinit.c
+ jcmarker.c
+ jcmaster.c
+ jcparam.c
+ jcprepct.c
+ jctrans.c
+ jdapimin.c
+ jdatadst-tj.c
+ jdatadst.c
+ jdatasrc-tj.c
+ jdatasrc.c
+ jdcolext.c
+ jdct.h
+ jdmainct.c
+ jdmarker.c
+ jdmerge.h
+ jdmrgext.c
+ jdphuff.c
+ jdtrans.c
+ jerror.c
+ jerror.h
+ jfdctfst.c
+ jfdctint.c
+ jidctflt.c
+ jidctfst.c
+ jidctint.c
+ jidctred.c
+ jinclude.h
+ jmemmgr.c
+ jmemnobs.c
+ jmorecfg.h
+ jquant1.c
+ jquant2.c
+ jstdhuff.c
+ jutils.c
+ rdbmp.c
+ rdjpgcom.c
+ rdswitch.c
+ rdtarga.c
+ wrjpgcom.c
+ wrppm.c
+ wrtarga.c
+Copyright: 1991-1994, Thomas G. Lane.
+  1991-1996, Thomas G. Lane.
+  1991-1997, Thomas G. Lane.
+  1991-1998, Thomas G. Lane.
+  1992-1996, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  1994-1997, Thomas G. Lane.
+  1994-1998, Thomas G. Lane.
+  1995-1997, Thomas G. Lane.
+  1995-1998, Thomas G. Lane.
+  2009, 2011, 2014-2015, 2018, 2020, D. R. Commander
+  2009, 2011, 2015, 2023, D. R. Commander
+  2009, 2014-2015, 2020, D. R. Commander
+  2009, 2015, D. R. Commander
+  2009-2011, 2018, D. R. Commander
+  2009-2012, 2015, 2022, D. R. Commander
+  2009-2019, 2021, D. R. Commander
+  2010, 2013-2014, 2017, 2019-2022, D. R. Commander
+  2010, 2016, 2018, D. R. Commander
+  2010, 2016, D. R. Commander
+  2010, 2018, 2022, D. R. Commander
+  2010, D. R. Commander
+  2010, 2020, D. R. Commander
+  2011, 2014, 2016, 2019, 2022, D. R. Commander
+  2011, 2015, 2020, 2023, D. R. Commander
+  2011, 2016, 2019, D. R. Commander
+  2012, 2015, 2022, D. R. Commander
+  2013, 2016, 2022, D. R. Commander
+  2014, 2017, 2021-2022, D. R. Commander
+  2014, 2022, D. R. Commander
+  2014, D. R. Commander
+  2015, 2017-2018, 2021-2022, D. R. Commander
+  2015, 2020, D. R. Commander
+  2015, D. R. Commander
+  2015-2016, 2018-2022, D. R. Commander
+  2016, 2021-2022, D. R. Commander
+  2016, 2022, D. R. Commander
+  2017, 2019, 2021, D. R. Commander
+  2017, 2019, 2022, D. R. Commander
+  2017, 2019-2020, 2022, D. R. Commander
+  2017-2018, D. R. Commander
+  2018, 2021-2022, D. R. Commander
+  2019, 2022, D. R. Commander
+  2020, 2022, D. R. Commander
+  2021, D. R. Commander
+  2022, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: simd/i386/jccolext-mmx.asm
+ simd/i386/jccolor-mmx.asm
+ simd/i386/jcgray-mmx.asm
+ simd/i386/jcgryext-mmx.asm
+ simd/i386/jcsample-mmx.asm
+ simd/i386/jcsample-sse2.asm
+ simd/i386/jdcolext-mmx.asm
+ simd/i386/jdcolext-sse2.asm
+ simd/i386/jdcolor-mmx.asm
+ simd/i386/jdcolor-sse2.asm
+ simd/i386/jdmerge-mmx.asm
+ simd/i386/jdmerge-sse2.asm
+ simd/i386/jdmrgext-mmx.asm
+ simd/i386/jdmrgext-sse2.asm
+ simd/i386/jdsample-mmx.asm
+ simd/i386/jdsample-sse2.asm
+ simd/i386/jfdctflt-3dn.asm
+ simd/i386/jfdctflt-sse.asm
+ simd/i386/jfdctfst-mmx.asm
+ simd/i386/jfdctfst-sse2.asm
+ simd/i386/jfdctint-avx2.asm
+ simd/i386/jfdctint-mmx.asm
+ simd/i386/jfdctint-sse2.asm
+ simd/i386/jidctflt-3dn.asm
+ simd/i386/jidctflt-sse.asm
+ simd/i386/jidctflt-sse2.asm
+ simd/i386/jidctfst-mmx.asm
+ simd/i386/jidctfst-sse2.asm
+ simd/i386/jidctint-avx2.asm
+ simd/i386/jidctint-mmx.asm
+ simd/i386/jidctint-sse2.asm
+ simd/i386/jidctred-mmx.asm
+ simd/i386/jidctred-sse2.asm
+ simd/i386/jquant-3dn.asm
+ simd/i386/jquant-mmx.asm
+ simd/i386/jquant-sse.asm
+ simd/i386/jquantf-sse2.asm
+ simd/i386/jquanti-sse2.asm
+ simd/i386/jsimdcpu.asm
+ simd/nasm/jdct.inc
+ simd/x86_64/jdcolor-sse2.asm
+ simd/x86_64/jdmerge-sse2.asm
+ simd/x86_64/jfdctflt-sse.asm
+ simd/x86_64/jfdctfst-sse2.asm
+ simd/x86_64/jfdctint-avx2.asm
+ simd/x86_64/jfdctint-sse2.asm
+ simd/x86_64/jsimdcpu.asm
+Copyright: 1999-2006, MIYASAKA Masaru
+  2009, 2012, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009, 2016, 2018, 2020, D. R. Commander
+  2009, 2016, 2020, D. R. Commander
+  2009, 2016, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2011, 2016, D. R. Commander
+  2012, 2016, D. R. Commander
+  2016, 2020, D. R. Commander
+  2016, D. R. Commander
+  2018, D. R. Commander
+License: Zlib
+
+Files: fuzz/cjpeg.cc
+ fuzz/compress.cc
+ fuzz/compress_yuv.cc
+ fuzz/decompress.cc
+ fuzz/decompress_yuv.cc
+ fuzz/transform.cc
+ java/TJBench.java
+ java/TJExample.java
+ java/TJUnitTest.java
+ java/org/libjpegturbo/turbojpeg/TJCustomFilter.java
+ java/org/libjpegturbo/turbojpeg/TJLoader-unix.java.in
+ java/org/libjpegturbo/turbojpeg/TJLoader-win.java.in
+ java/org/libjpegturbo/turbojpeg/TJTransform.java
+ jcstest.c
+ md5/md5.h
+ md5/md5cmp.c
+ release/uninstall.in
+ strtest.c
+ tjbench.c
+ tjexample.c
+ tjunittest.c
+ tjutil.c
+ tjutil.h
+ turbojpeg-jni.c
+ turbojpeg.h
+Copyright: 2009-2011, 2013, 2016, 2020, D. R. Commander
+  2009-2014, 2016-2019, 2021, 2023, D. R. Commander
+  2009-2014, 2017-2019, 2022-2023, D. R. Commander
+  2009-2015, 2017, 2020-2021, 2023, D. R. Commander
+  2009-2019, 2021-2023, D. R. Commander
+  2011, 2013, 2018, 2023, D. R. Commander
+  2011, 2013, 2023, D. R. Commander
+  2011, 2019, D. R. Commander
+  2011, 2022, D. R. Commander
+  2011, D. R. Commander
+  2011-2012, 2014-2015, 2017, 2019, 2021-2023, D. R. Commander
+  2011-2012, 2014-2015, 2017-2018, 2023, D. R. Commander
+  2011-2013, 2016, 2020, D. R. Commander
+  2011-2018, 2023, D. R. Commander
+  2011-2023, D. R. Commander
+  2013, 2016, D. R. Commander
+  2018, D. R. Commander
+  2021, D. R. Commander
+  2022, D. R. Commander
+License: BSD-3-clause
+
+Files: coderules.txt
+ jcapistd.c
+ jccoefct.c
+ jcmainct.c
+ jcomapi.c
+ jconfig.txt
+ jdmainct.h
+ jdmaster.h
+ jdpostct.c
+ jdsample.h
+ jfdctflt.c
+ jmemsys.h
+ simd/mips64/jcsample.h
+ simd/powerpc/jcsample.h
+Copyright: 1991-1994, Thomas G. Lane.
+  1991-1995, Thomas G. Lane.
+  1991-1996, Thomas G. Lane.
+  1992-1997, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  1994-1997, Thomas G. Lane.
+License: BSD-BY-LC-NE
+
+Files: simd/powerpc/jccolor-altivec.c
+ simd/powerpc/jcgray-altivec.c
+ simd/powerpc/jcsample-altivec.c
+ simd/powerpc/jdcolext-altivec.c
+ simd/powerpc/jdcolor-altivec.c
+ simd/powerpc/jdmerge-altivec.c
+ simd/powerpc/jdmrgext-altivec.c
+ simd/powerpc/jdsample-altivec.c
+ simd/powerpc/jfdctfst-altivec.c
+ simd/powerpc/jfdctint-altivec.c
+ simd/powerpc/jidctfst-altivec.c
+ simd/powerpc/jidctint-altivec.c
+ simd/powerpc/jquanti-altivec.c
+ simd/powerpc/jsimd_altivec.h
+Copyright: 2014, 2020, D. R. Commander
+  2014, D. R. Commander
+  2014-2015, 2020, D. R. Commander
+  2014-2015, D. R. Commander
+  2015, D. R. Commander
+License: Zlib
+
+Files: simd/x86_64/jcsample-sse2.asm
+ simd/x86_64/jdcolext-sse2.asm
+ simd/x86_64/jdmrgext-sse2.asm
+ simd/x86_64/jdsample-sse2.asm
+ simd/x86_64/jidctflt-sse2.asm
+ simd/x86_64/jidctfst-sse2.asm
+ simd/x86_64/jidctint-avx2.asm
+ simd/x86_64/jidctint-sse2.asm
+ simd/x86_64/jidctred-sse2.asm
+ simd/x86_64/jquantf-sse2.asm
+ simd/x86_64/jquanti-sse2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2012, 2016, D. R. Commander
+  2009, 2012, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009, 2016, 2018, 2020, D. R. Commander
+  2009, 2016, 2020, D. R. Commander
+  2009, 2016, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: simd/arm/aarch32/jchuff-neon.c
+ simd/arm/aarch64/jccolext-neon.c
+ simd/arm/align.h
+ simd/arm/jcgray-neon.c
+ simd/arm/jcgryext-neon.c
+ simd/arm/jcsample-neon.c
+ simd/arm/jdcolor-neon.c
+ simd/arm/jdmerge-neon.c
+ simd/arm/jfdctfst-neon.c
+ simd/arm/jidctfst-neon.c
+ simd/arm/jquanti-neon.c
+Copyright: 2020, Arm Limited
+  2020-2021, Arm Limited
+License: Zlib
+
+Files: simd/arm/aarch32/jccolext-neon.c
+ simd/arm/aarch64/jchuff-neon.c
+ simd/arm/jccolor-neon.c
+ simd/arm/jdcolext-neon.c
+ simd/arm/jdmrgext-neon.c
+ simd/arm/jdsample-neon.c
+ simd/arm/jfdctint-neon.c
+ simd/arm/jidctint-neon.c
+ simd/arm/jidctred-neon.c
+ simd/arm/neon-compat.h.in
+Copyright: 2020, 2022, D. R. Commander
+  2020, Arm Limited.
+  2020, D. R. Commander
+  2020-2021, Arm Limited.
+License: Zlib
+
+Files: simd/i386/jcsample-avx2.asm
+ simd/i386/jdcolext-avx2.asm
+ simd/i386/jdcolor-avx2.asm
+ simd/i386/jdmerge-avx2.asm
+ simd/i386/jdmrgext-avx2.asm
+ simd/i386/jdsample-avx2.asm
+ simd/x86_64/jdcolor-avx2.asm
+ simd/x86_64/jdmerge-avx2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2012, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009, 2016, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2012, 2016, D. R. Commander
+  2015, Intel Corporation.
+  2016, D. R. Commander
+License: Zlib
+
+Files: java/org/libjpegturbo/turbojpeg/TJ.java
+ java/org/libjpegturbo/turbojpeg/TJCompressor.java
+ java/org/libjpegturbo/turbojpeg/TJDecompressor.java
+ java/org/libjpegturbo/turbojpeg/TJException.java
+ java/org/libjpegturbo/turbojpeg/TJScalingFactor.java
+ java/org/libjpegturbo/turbojpeg/TJTransformer.java
+ java/org/libjpegturbo/turbojpeg/YUVImage.java
+Copyright: 2011, 2013-2015, 2023, D. R. Commander
+  2011, 2018, D. R. Commander
+  2011-2013, 2017-2018, 2020-2021, 2023, D. R. Commander
+  2011-2015, 2018, 2020, 2023, D. R. Commander
+  2011-2015, 2018, 2022-2023, D. R. Commander
+  2014, 2017, 2023, D. R. Commander
+  2015, Viktor Szathmáry
+  2017-2018, D. R. Commander
+License: BSD-3-clause
+
+Files: simd/mips64/jcsample-mmi.c
+ simd/mips64/jdsample-mmi.c
+ simd/mips64/jfdctfst-mmi.c
+ simd/mips64/jfdctint-mmi.c
+ simd/mips64/jidctfst-mmi.c
+ simd/mips64/jidctint-mmi.c
+ simd/mips64/jquanti-mmi.c
+Copyright: 1999-2006, MIYASAKA Masaru
+  2014, 2018, 2020, D. R. Commander
+  2014, 2018-2019, D. R. Commander
+  2014-2015, 2018, 2020, D. R. Commander
+  2014-2015, 2018-2019, D. R. Commander
+  2015, 2018-2019, D. R. Commander
+  2016-2017, Loongson Technology Corporation Limited, BeiJing
+  2016-2018, Loongson Technology Corporation Limited, BeiJing
+  2018-2019, D. R. Commander
+License: Zlib
+
+Files: cmyk.h
+ jaricom.c
+ jcarith.c
+ jdarith.c
+ jpegcomp.h
+Copyright: 2010, 2020, D. R. Commander
+  2015, 2018, 2021-2022, D. R. Commander
+  2015, 2018, D. R. Commander
+  2015-2020, 2022, D. R. Commander
+  2017-2018, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: simd/i386/jccolext-avx2.asm
+ simd/i386/jccolor-avx2.asm
+ simd/i386/jcgray-avx2.asm
+ simd/i386/jcgryext-avx2.asm
+ simd/x86_64/jccolor-avx2.asm
+ simd/x86_64/jcgray-avx2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2016, D. R. Commander
+  2011, 2016, D. R. Commander
+  2015, Intel Corporation.
+  2016, D. R. Commander
+License: Zlib
+
+Files: simd/i386/jccolext-sse2.asm
+ simd/i386/jccolor-sse2.asm
+ simd/i386/jcgray-sse2.asm
+ simd/i386/jcgryext-sse2.asm
+ simd/x86_64/jccolor-sse2.asm
+ simd/x86_64/jcgray-sse2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2016, D. R. Commander
+  2011, 2016, D. R. Commander
+  2016, D. R. Commander
+License: Zlib
+
+Files: simd/mips64/jccolor-mmi.c
+ simd/mips64/jcgray-mmi.c
+ simd/mips64/jdcolor-mmi.c
+ simd/mips64/jdmerge-mmi.c
+ simd/mips64/loongson-mmintrin.h
+Copyright: 2011, 2014, D. R. Commander
+  2011, 2015, D. R. Commander
+  2016-2017, Loongson Technology Corporation Limited, BeiJing
+  2016-2018, Loongson Technology Corporation Limited, BeiJing
+  2019, D. R. Commander
+License: Zlib
+
+Files: doc/html/dynsections.js
+ doc/html/menu.js
+ doc/html/menudata.js
+ doc/html/search/search.js
+Copyright: 1997-2020, Dimitri van Heesch
+License: Expat
+
+Files: djpeg.c
+ jdapistd.c
+ jdinput.c
+ jpeglib.h
+Copyright: 1991-1997, Thomas G. Lane.
+  1991-1998, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  2009-2011, 2013-2014, 2016-2017, 2020, D. R. Commander
+  2010, 2015-2020, 2022, D. R. Commander
+  2010, 2016, 2018, 2022, D. R. Commander
+  2010-2011, 2013-2017, 2019-2020, 2022, D. R. Commander
+  2015, Google, Inc.
+License: BSD-BY-LC-NE
+
+Files: simd/x86_64/jcsample-avx2.asm
+ simd/x86_64/jdcolext-avx2.asm
+ simd/x86_64/jdmrgext-avx2.asm
+ simd/x86_64/jdsample-avx2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2012, 2016, D. R. Commander
+  2009, 2012, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009, 2016, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2015, Intel Corporation.
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: simd/i386/jquanti-avx2.asm
+ simd/i386/jsimd.c
+ simd/powerpc/jsimd.c
+ simd/x86_64/jsimd.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2013-2014, 2016, 2018, 2022, D. R. Commander
+  2009-2011, 2014, 2016, 2018, 2022, D. R. Commander
+  2009-2011, 2014-2016, 2018, 2022, D. R. Commander
+  2015-2016, 2018, 2022, Matthieu Darbois.
+  2016, 2018, D. R. Commander
+  2016, Matthieu Darbois.
+License: Zlib
+
+Files: simd/mips64/jccolext-mmi.c
+ simd/mips64/jcgryext-mmi.c
+ simd/mips64/jdcolext-mmi.c
+ simd/mips64/jdmrgext-mmi.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2014-2015, 2019, D. R. Commander.
+  2015, 2019, D. R. Commander.
+  2016-2018, Loongson Technology Corporation Limited, BeiJing.
+License: Zlib
+
+Files: java/org_libjpegturbo_turbojpeg_TJ.h
+ java/org_libjpegturbo_turbojpeg_TJCompressor.h
+ java/org_libjpegturbo_turbojpeg_TJDecompressor.h
+ java/org_libjpegturbo_turbojpeg_TJTransformer.h
+Copyright: 2009-2021, D. R. Commander
+License: BSD-3-clause
+Comment:
+ Generated files. Assuming license as for the Java files.
+
+Files: jdcol565.c
+ jdmrg565.c
+ wrbmp.c
+Copyright: 1991-1997, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  2013, Linaro Limited.
+  2014-2015, 2017, 2019, 2022, D. R. Commander
+  2014-2015, 2018, 2020, D. R. Commander
+  2014-2015, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: jccolor.c
+ jcsample.c
+ jddctmgr.c
+Copyright: 1991-1996, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2012, 2015, 2022, D. R. Commander
+  2010, 2015, 2022, D. R. Commander
+  2013, MIPS Technologies, Inc., California.
+  2014, MIPS Technologies, Inc., California.
+  2015, 2019, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: jpegtran.c
+ transupp.c
+ transupp.h
+Copyright: 1991-2020, Thomas G. Lane, Guido Vollbeding.
+  1995-2019, Thomas G. Lane, Guido Vollbeding.
+  1997-2019, Thomas G. Lane, Guido Vollbeding.
+  2010, 2012-2022, D. R. Commander
+  2010, 2014, 2017, 2019-2022, D. R. Commander
+  2010, 2017, 2021-2022, D. R. Commander
+  2017, 2021, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: testimages/test1.icc.txt
+ testimages/test2.icc.txt
+Copyright: 1988, Jef Poskanzer
+  1989, Jef Poskanzer
+  1991-1997, Thomas G. Lane
+  2015, 2017, 2022, D. R. Commander
+  2015-2017, 2020-2023, D. R. Commander
+License: Expat
+
+Files: rdppm.c
+ wrgif.c
+Copyright: 1988, Jef Poskanzer.
+  1989, Jef Poskanzer.
+  1991-1997, Thomas G. Lane.
+  2015, 2017, 2022, D. R. Commander.
+  2015-2017, 2020-2023, D. R. Commander.
+License: NTP
+
+Files: jsimd.h
+ jsimd_none.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2014, 2022, D. R. Commander
+  2011, 2014, 2022, D. R. Commander
+  2015-2016, 2018, 2022, Matthieu Darbois.
+  2020, Arm Limited.
+License: Zlib
+
+Files: simd/x86_64/jccolext-avx2.asm
+ simd/x86_64/jcgryext-avx2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2016, D. R. Commander
+  2011, 2016, D. R. Commander
+  2015, Intel Corporation.
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: jdcolor.c
+ jdmerge.c
+Copyright: 1991-1997, Thomas G. Lane.
+  1994-1996, Thomas G. Lane.
+  2009, 2011, 2014-2015, 2020, D. R. Commander
+  2009, 2011-2012, 2014-2015, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2013, Linaro Limited.
+License: BSD-BY-LC-NE
+
+Files: simd/x86_64/jccolext-sse2.asm
+ simd/x86_64/jcgryext-sse2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2016, D. R. Commander
+  2011, 2016, D. R. Commander
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: simd/i386/jchuff-sse2.asm
+ simd/x86_64/jchuff-sse2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009-2011, 2014-2016, 2019, 2021, D. R. Commander
+  2009-2011, 2014-2017, 2019, D. R. Commander
+  2015, Matthieu Darbois.
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: jdhuff.c
+ jdhuff.h
+Copyright: 1991-1997, Thomas G. Lane.
+  2009-2011, 2016, 2018-2019, D. R. Commander
+  2010-2011, 2015-2016, 2021, D. R. Commander
+  2018, Matthias Räncker.
+License: BSD-BY-LC-NE
+
+Files: jcicc.c
+ jdicc.c
+Copyright: 1997-1998, Thomas G. Lane, Todd Newman.
+  2017, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: simd/i386/jcphuff-sse2.asm
+ simd/x86_64/jcphuff-sse2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2016, 2018, Matthieu Darbois
+License: Zlib
+
+Files: simd/powerpc/jccolext-altivec.c
+ simd/powerpc/jcgryext-altivec.c
+Copyright: 2014, Jay Foad.
+  2014-2015, D. R. Commander
+License: Zlib
+
+Files: simd/arm/aarch32/jsimd_neon.S
+ simd/arm/aarch64/jsimd_neon.S
+Copyright: 2009-2011, Nokia Corporation and/or its subsidiary(-ies).
+  2013-2014, Linaro Limited.
+  2014, Linaro Limited.
+  2014, Siarhei Siamashka.
+  2014-2016, 2020, D. R. Commander
+  2015, D. R. Commander
+  2015-2016, 2018, Matthieu Darbois.
+  2016, Siarhei Siamashka.
+License: Zlib
+
+Files: cmakescripts/GNUInstallDirs.cmake
+Copyright: 2011, 2013-2015, Kitware, Inc.
+  2011, Alex Neundorf
+  2011, Eric NOULARD
+  2011, Nikita Krupen'ko
+  2013, Dimitri John Ledkov
+  2014, Daniele E. Domenichelli
+  2014, Rolf Eike Beer
+  2015, Alex Turbov
+  2016, 2019, D. R. Commander
+  2016, Dmitry Marakasov
+  2016, Roger Leigh
+  2018, Matthias Räncker
+License: BSD-3-clause
+
+Files: turbojpeg.c
+Copyright: 2009-2023, D. R. Commander
+  2021, Alex Richardson.
+License: BSD-3-clause
+
+Files: md5/md5hl.c
+Copyright: 2016, 2018-2019, 2022, D. R. Commander
+License: BSD-3-clause
+
+Files: md5/md5.c
+Copyright: 2018, D. R. Commander
+License: BSD-3-clause
+
+Files: rdgif.c
+Copyright: 1990, David Koblas
+  1991-1997, Thomas G. Lane
+  2021-2022, D. R. Commander
+License: NTP
+
+Files: rdcolmap.c
+Copyright: 1994-1996, Thomas G. Lane.
+License: NTP
+
+Files: jcphuff.c
+Copyright: 1995-1997, Thomas G. Lane.
+  2011, 2015, 2018, 2021-2022, D. R. Commander
+  2016, 2018, 2022, Matthieu Darbois.
+  2020, Arm Limited.
+  2021, Alex Richardson.
+License: BSD-BY-LC-NE
+
+Files: jchuff.c
+Copyright: 1991-1997, Thomas G. Lane
+  1996-1997, Agner Fog
+  2009-2011, 2014-2016, 2018-2022, D. R. Commander
+  2015, Matthieu Darbois
+  2018, Matthias Räncker
+  2020, Arm Limited
+License: BSD-BY-LC-NE
+
+Files: jpegint.h
+Copyright: 1991-1997, Thomas G. Lane.
+  2015, Google, Inc.
+  2015-2016, 2019, 2021, D. R. Commander
+  2021, Alex Richardson.
+License: BSD-BY-LC-NE
+
+Files: simd/arm/aarch32/jsimd.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2013-2014, 2016, 2018, 2022, D. R. Commander
+  2011, Nokia Corporation and/or its subsidiary(-ies)
+  2015-2016, 2018, 2022, Matthieu Darbois
+  2019, Google LLC.
+  2020, Arm Limited.
+License: Zlib
+
+Files: jdsample.c
+Copyright: 1991-1996, Thomas G. Lane.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2010, 2015-2016, D. R. Commander
+  2014, MIPS Technologies, Inc., California.
+  2015, Google, Inc.
+  2019-2020, Arm Limited.
+License: BSD-BY-LC-NE
+
+Files: simd/jsimd.h
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2011, 2014-2016, 2018, 2020, 2022, D. R. Commander
+  2013-2014, MIPS Technologies, Inc., California.
+  2014, Linaro Limited.
+  2015-2016, 2018, 2022, Matthieu Darbois.
+  2016-2018, Loongson Technology Corporation Limited, BeiJing.
+  2020, Arm Limited.
+License: Zlib
+
+Files: simd/arm/aarch64/jsimd.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2013-2014, 2016, 2018, 2020, 2022, D. R. Commander
+  2011, Nokia Corporation and/or its subsidiary(-ies).
+  2015-2016, 2018, Matthieu Darbois.
+  2020, Arm Limited.
+License:zlib
+
+Files: simd/arm/jchuff.h
+Copyright: 1991-1997, Thomas G. Lane.
+  2009, 2018, 2021, D. R. Commander
+  2018, Matthias Räncker
+  2020-2021, Arm Limited
+License: BSD-BY-LC-NE
+
+Files: jdmaster.c
+Copyright: 1991-1997, Thomas G. Lane.
+  2009-2011, 2016, 2019, 2022, D. R. Commander
+  2013, Linaro Limited
+  2015, Google, Inc.
+License: BSD-BY-LC-NE
+
+Files: jdcoefct.c
+Copyright: 1994-1997, Thomas G. Lane.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2010, 2015-2016, 2019-2020, 2022, D. R. Commander
+  2015, 2020, Google, Inc.
+License: BSD-BY-LC-NE
+
+Files: libjpeg.txt
+Copyright: 1994-2013, Thomas G. Lane, Guido Vollbeding.
+  2010, 2014-2018, 2020, 2022, D. R. Commander
+  2015, Google, Inc.
+License: BSD-BY-LC-NE
+
+Files: simd/mips64/jsimd.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2014, 2016, 2018, 2022, D. R. Commander
+  2013-2014, MIPS Technologies, Inc., California.
+  2015, 2018, 2022, Matthieu Darbois.
+  2016-2018, Loongson Technology Corporation Limited, BeiJing.
+License: Zlib
+
+Files: simd/mips/jsimd.c
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2009-2011, 2014, 2016, 2018, 2020, 2022, D. R. Commander
+  2013-2014, MIPS Technologies, Inc., California.
+  2015-2016, 2018, 2022, Matthieu Darbois.
+License: Zlib
+
+Files: simd/x86_64/jquanti-avx2.asm
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, 2016, 2018, D. R. Commander
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2016, Matthieu Darbois.
+  2018, Matthias Räncker.
+License: Zlib
+
+Files: jcdctmgr.c
+Copyright: 1994-1996, Thomas G. Lane.
+  1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2011, 2014-2015, D. R. Commander
+License: BSD-BY-LC-NE
+
+Files: jdcoefct.h
+Copyright: 1994-1997, Thomas G. Lane.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2020, Google, Inc.
+License: BSD-BY-LC-NE
+
+Files: simd/nasm/jcolsamp.inc
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2015, Intel Corporation.
+License: Zlib
+
+Files: jsimddct.h
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+License: Zlib
+
+Files: structure.txt
+Copyright: 1991-2012, Thomas G. Lane, Guido Vollbeding.
+License: BSD-BY-LC-NE
+
+Files: simd/arm/jcphuff-neon.c
+Copyright: 2020-2021, Arm Limited
+  2022, D. R. Commander
+  2022, Matthieu Darbois
+License: Zlib
+
+Files: simd/mips/jsimd_dspr2.S
+Copyright: 2013-2014, MIPS Technologies, Inc., California.
+  2015, D. R. Commander
+License: Zlib
+
+Files: simd/nasm/jsimdext.inc
+Copyright: 1999-2006, MIYASAKA Masaru.
+  2009, Pierre Ossman <ossman@cendio.se> for Cendio AB
+  2010, 2016, 2018-2019, D. R. Commander
+  2018, Matthias Räncker.
+  2018, Matthieu Darbois.
+License: Zlib
+
+Files: simd/mips64/jsimd_mmi.h
+Copyright: 2016-2018, Loongson Technology Corporation Limited, BeiJing.
+License: Zlib
+
+Files: simd/mips/jsimd_dspr2_asm.h
+Copyright: 2013, MIPS Technologies, Inc., California.
+  2018, Matthieu Darbois.
+License: Zlib
+
+Files: debian/*
+Copyright:
+ 2020-2023, Mike Gabriel <mike.gabriel@das-netzwerkteam.de>
+ 2014,      Ondřej Surý <ondrej@debian.org>
+ 2012-2013, Debian TigerVNC Packaging Team <pkg-tigervnc-devel@lists.alioth.debian.org>
+ 2011-2012, Canonical Ltd.
+ 2011-2012, Linaro Inc.
+License: BSD-3-clause
+
+Files: debian/extra/*
+Copyright:
+ 2005, Guido Vollbeding <guido@jpegclub.org>
+License: BSD-BY-LC-NE
+Comment:
+ No license information present in file headers.
+ .
+ Assume same license as for Files: * as author of these files
+ has also been involved in development of the rest of the
+ project files.
+
+Files: debian/missing-sources/jquery* doc/html/jquery.js
+Copyright: Copyright 2011, John Resig
+           Copyright 2011, The Dojo Foundation
+License: Expat
+
+Files: debian/tjbench.1.in
+Copyright: 2009-2019, 2021, D. R. Commander
+License: BSD-3-clause
+
+License: BSD-BY-LC-NE
+ In plain English:
+ .
+ 1. We don't promise that this software works.  (But if you find any bugs,
+    please let us know!)
+ 2. You can use this software for whatever you want.  You don't have to pay us.
+ 3. You may not pretend that you wrote this software.  If you use it in a
+    program, you must acknowledge somewhere in your documentation that
+    you've used the IJG code.
+ .
+ In legalese:
+ .
+ The authors make NO WARRANTY or representation, either express or implied,
+ with respect to this software, its quality, accuracy, merchantability, or
+ fitness for a particular purpose.  This software is provided "AS IS", and you,
+ its user, assume the entire risk as to its quality and accuracy.
+ .
+ This software is copyright (C) 1991-2010, Thomas G. Lane, Guido Vollbeding.
+ All Rights Reserved except as specified below.
+ .
+ Permission is hereby granted to use, copy, modify, and distribute this
+ software (or portions thereof) for any purpose, without fee, subject to these
+ conditions:
+ (1) If any part of the source code for this software is distributed, then this
+ README file must be included, with this copyright and no-warranty notice
+ unaltered; and any additions, deletions, or changes to the original files
+ must be clearly indicated in accompanying documentation.
+ (2) If only executable code is distributed, then the accompanying
+ documentation must state that "this software is based in part on the work of
+ the Independent JPEG Group".
+ (3) Permission for use of this software is granted only if the user accepts
+ full responsibility for any undesirable consequences; the authors accept
+ NO LIABILITY for damages of any kind.
+ .
+ These conditions apply to any software derived from or based on the IJG code,
+ not just to the unmodified library.  If you use our work, you ought to
+ acknowledge us.
+ .
+ Permission is NOT granted for the use of any IJG author's name or company name
+ in advertising or publicity relating to this software or products derived from
+ it.  This software may be referred to only as "the Independent JPEG Group's
+ software".
+ .
+ We specifically permit and encourage the use of this software as the basis of
+ commercial products, provided that all warranty or liability claims are
+ assumed by the product vendor.
+ .
+ ansi2knr.c is included in this distribution by permission of L. Peter Deutsch,
+ sole proprietor of its copyright holder, Aladdin Enterprises of Menlo Park, CA.
+ ansi2knr.c is NOT covered by the above copyright and conditions, but instead
+ by the usual distribution terms of the Free Software Foundation; principally,
+ that you must include source code if you redistribute it.  (See the file
+ ansi2knr.c for full details.)  However, since ansi2knr.c is not needed as part
+ of any program generated from the IJG code, this does not limit you more than
+ the foregoing paragraphs do.
+ .
+ The Unix configuration script "configure" was produced with GNU Autoconf.
+ It is copyright by the Free Software Foundation but is freely distributable.
+ The same holds for its supporting scripts (config.guess, config.sub,
+ ltmain.sh).  Another support script, install-sh, is copyright by X Consortium
+ but is also freely distributable.
+ .
+ The IJG distribution formerly included code to read and write GIF files.
+ To avoid entanglement with the Unisys LZW patent, GIF reading support has
+ been removed altogether, and the GIF writer has been simplified to produce
+ "uncompressed GIFs".  This technique does not use the LZW algorithm; the
+ resulting GIF files are larger than usual, but are readable by all standard
+ GIF decoders.
+ .
+ We are required to state that
+     "The Graphics Interchange Format(c) is the Copyright property of
+     CompuServe Incorporated.  GIF(sm) is a Service Mark property of
+     CompuServe Incorporated."
+ .
+ The complete text can be found in README, supplied with the source.
+ .
+ libjpeg-turbo is licensed under a non-restrictive, BSD-style license
+ (see README.) The TurboJPEG/OSS wrapper (both C and Java versions) and
+ associated test programs bear a similar license, which is reproduced below:
+ .
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+ .
+ - Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+ - Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+ - Neither the name of the libjpeg-turbo Project nor the names of its
+   contributors may be used to endorse or promote products derived from this
+   software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS",
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+ .
+ The complete text can be found in README-turbo.txt, supplied with the source.
+
+License: BSD-3-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+ .
+ - Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+ - Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+ - Neither the name of the libjpeg-turbo Project nor the names of its
+   contributors may be used to endorse or promote products derived from this
+   software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS",
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining
+ a copy of this software and associated documentation files (the
+ "Software"), to deal in the Software without restriction, including
+ without limitation the rights to use, copy, modify, merge, publish,
+ distribute, sublicense, and/or sell copies of the Software, and to
+ permit persons to whom the Software is furnished to do so, subject to
+ the following conditions:
+ .
+ The above copyright notice and this permission notice shall be
+ included in all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+ BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: NTP
+ Permission to use, copy, modify, and distribute this software and its
+ documentation for any purpose and without fee is hereby granted, provided
+ that the above copyright notice appear in all copies and that both that
+ copyright notice and this permission notice appear in supporting
+ documentation.  This software is provided "as is" without express or
+ implied warranty.
+
+License: Zlib
+ This software is provided 'as-is', without any express or implied
+ warranty.  In no event will the authors be held liable for any damages
+ arising from the use of this software.
+ . 
+ Permission is granted to anyone to use this software for any purpose,
+ including commercial applications, and to alter it and redistribute it
+ freely, subject to the following restrictions:
+ . 
+ 1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software. If you use this software
+    in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+ 2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+ 3. This notice may not be removed or altered from any source distribution.
+
+
+==================== libwebp
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: libwebp
+Source: https://chromium.googlesource.com/webm/libwebp/
+
+Files: *
+Copyright: 2010-2022 Google Inc.
+License: BSD-3-Clause
+Comment:
+ Full list of authors from the AUTHORS file:
+ .
+ Contributors:
+ - Aidan O'Loan (aidanol at gmail dot com)
+ - Alan Browning (browning at google dot com)
+ - Alexandru Ardelean (ardeleanalex at gmail dot com)
+ - Brian Ledger (brianpl at google dot com)
+ - Charles Munger (clm at google dot com)
+ - Cheng Yi (cyi at google dot com)
+ - Christian Duvivier (cduvivier at google dot com)
+ - Christopher Degawa (ccom at randomderp dot com)
+ - Clement Courbet (courbet at google dot com)
+ - Djordje Pesut (djordje dot pesut at imgtec dot com)
+ - Frank Barchard (fbarchard at google dot com)
+ - Hui Su (huisu at google dot com)
+ - H. Vetinari (h dot vetinari at gmx dot com)
+ - Ilya Kurdyukov (jpegqs at gmail dot com)
+ - Ingvar Stepanyan (rreverser at google dot com)
+ - James Zern (jzern at google dot com)
+ - Jan Engelhardt (jengelh at medozas dot de)
+ - Jehan (jehan at girinstud dot io)
+ - Jeremy Maitin-Shepard (jbms at google dot com)
+ - Johann Koenig (johann dot koenig at duck dot com)
+ - Jovan Zelincevic (jovan dot zelincevic at imgtec dot com)
+ - Jyrki Alakuijala (jyrki at google dot com)
+ - Konstantin Ivlev (tomskside at gmail dot com)
+ - Lode Vandevenne (lode at google dot com)
+ - Lou Quillio (louquillio at google dot com)
+ - Mans Rullgard (mans at mansr dot com)
+ - Marcin Kowalczyk (qrczak at google dot com)
+ - Martin Olsson (mnemo at minimum dot se)
+ - Maryla Ustarroz-Calonge (maryla at google dot com)
+ - Mikołaj Zalewski (mikolajz at google dot com)
+ - Mislav Bradac (mislavm at google dot com)
+ - Nico Weber (thakis at chromium dot org)
+ - Noel Chromium (noel at chromium dot org)
+ - Nozomi Isozaki (nontan at pixiv dot co dot jp)
+ - Oliver Wolff (oliver dot wolff at qt dot io)
+ - Owen Rodley (orodley at google dot com)
+ - Parag Salasakar (img dot mips1 at gmail dot com)
+ - Pascal Massimino (pascal dot massimino at gmail dot com)
+ - Paweł Hajdan, Jr (phajdan dot jr at chromium dot org)
+ - Pierre Joye (pierre dot php at gmail dot com)
+ - Roberto Alanis (alanisbaez at google dot com)
+ - Sam Clegg (sbc at chromium dot org)
+ - Scott Hancher (seh at google dot com)
+ - Scott LaVarnway (slavarnway at google dot com)
+ - Scott Talbot (s at chikachow dot org)
+ - Slobodan Prijic (slobodan dot prijic at imgtec dot com)
+ - Somnath Banerjee (somnath dot banerjee at gmail dot com)
+ - Sriraman Tallam (tmsriram at google dot com)
+ - Tamar Levy (tamar dot levy at intel dot com)
+ - Thiago Perrotta (tperrotta at google dot com)
+ - Timothy Gu (timothygu99 at gmail dot com)
+ - Urvang Joshi (urvang at google dot com)
+ - Vikas Arora (vikasa at google dot com)
+ - Vincent Rabaud (vrabaud at google dot com)
+ - Vlad Tsyrklevich (vtsyrklevich at chromium dot org)
+ - Wan-Teh Chang (wtc at google dot com)
+ - Yang Zhang (yang dot zhang at arm dot com)
+ - Yannis Guyon (yguyon at google dot com)
+ - Zhi An Ng (zhin at chromium dot org)
+ .
+ Additional PATENTS term applies:
+ .
+ Additional IP Rights Grant (Patents)
+ ------------------------------------
+ .
+ "These implementations" means the copyrightable works that implement the WebM
+ codecs distributed by Google as part of the WebM Project.
+ .
+ Google hereby grants to you a perpetual, worldwide, non-exclusive, no-charge,
+ royalty-free, irrevocable (except as stated in this section) patent license to
+ make, have made, use, offer to sell, sell, import, transfer, and otherwise
+ run, modify and propagate the contents of these implementations of WebM, where
+ such license applies only to those patent claims, both currently owned by
+ Google and acquired in the future, licensable by Google that are necessarily
+ infringed by these implementations of WebM. This grant does not include claims
+ that would be infringed only as a consequence of further modification of these
+ implementations. If you or your agent or exclusive licensee institute or order
+ or agree to the institution of patent litigation or any other patent
+ enforcement activity against any entity (including a cross-claim or
+ counterclaim in a lawsuit) alleging that any of these implementations of WebM
+ or any code incorporated within any of these implementations of WebM
+ constitute direct or contributory patent infringement, or inducement of
+ patent infringement, then any patent rights granted to you under this License
+ for these implementations of WebM shall terminate as of the date such
+ litigation is filed.
+
+Files: debian/*
+Copyright:
+ 2011 Jeff Breidenbach <jab@debian.org>
+License: Apache-2.0
+
+License: Apache-2.0
+ On Debian systems, the complete text of Apache License 2.0 can be
+ found in "/usr/share/common-licenses/Apache-2.0".
+
+License: BSD-3-Clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are
+ met:
+ .
+   * Redistributions of source code must retain the above copyright
+     notice, this list of conditions and the following disclaimer.
+ .
+   * Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer in
+     the documentation and/or other materials provided with the
+     distribution.
+ .
+   * Neither the name of Google nor the names of its contributors may
+     be used to endorse or promote products derived from this software
+     without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+==================== zlib
+
+Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: zlib
+Upstream-Contact: zlib@gzip.org
+Source: http://zlib.net/
+Comment: This is the pre-packaged Debian Linux version of the zlib compression
+ library.  It was packaged by Michael Alan Dorman <mdorman@debian.org>
+ from sources originally retrieved from ftp.uu.net in the directory
+ /pub/archiving/zip/zlib as the file zlib-1.0.4.tar.gz.
+ .
+ The deflate format used by zlib was defined by Phil Katz. The deflate
+ and zlib specifications were written by Peter Deutsch. Thanks to all the
+ people who reported problems and suggested various improvements in zlib;
+ they are too numerous to cite here.
+Files-Excluded:
+ contrib/ada
+ contrib/amd64
+ contrib/asm686
+ contrib/blast
+ contrib/delphi
+ contrib/dotzlib
+ contrib/gcc_gvmat64
+ contrib/infback9
+ contrib/inflate86
+ contrib/iostream
+ contrib/iostream2
+ contrib/iostream3
+ contrib/masmx64
+ contrib/masmx86
+ contrib/pascal
+ contrib/puff
+ contrib/testzlib
+ contrib/untgz
+ contrib/vstudio
+ doc/rfc1950.txt
+ doc/rfc1951.txt
+ doc/rfc1952.txt
+ win32
+
+Files: *
+Copyright: 1995-2013 Jean-loup Gailly and Mark Adler
+License: Zlib
+
+Files: amiga/Makefile.pup
+Copyright: 1998 by Andreas R. Kleinert
+License: Zlib
+
+Files: contrib/minizip/*
+Copyright: 1998-2010 Gilles Vollant
+           2007-2008 Even Rouault
+           2009-2010 Mathias Svensson
+License: Zlib
+
+Files: debian/*
+Copyright: 2000-2017 Mark Brown
+License: Zlib
+
+License: Zlib
+ This software is provided 'as-is', without any express or implied
+ warranty.  In no event will the authors be held liable for any damages
+ arising from the use of this software.
+ .
+ Permission is granted to anyone to use this software for any purpose,
+ including commercial applications, and to alter it and redistribute it
+ freely, subject to the following restrictions:
+ .
+ 1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software. If you use this software
+    in a product, an acknowledgment in the product documentation would be
+    appreciated but is not required.
+ 2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+ 3. This notice may not be removed or altered from any source distribution.
+ .
+ Jean-loup Gailly        Mark Adler
+ jloup@gzip.org          madler@alumni.caltech.edu
+ .
+ If you use the zlib library in a product, we would appreciate *not* receiving
+ lengthy legal documents to sign.  The sources are provided for free but without
+ warranty of any kind.  The library has been entirely written by Jean-loup
+ Gailly and Mark Adler; it does not include third-party code.
+ .
+ If you redistribute modified sources, we would appreciate that you include in
+ the file ChangeLog history information documenting your changes.  Please read
+ the FAQ for more information on the distribution of modified source versions.

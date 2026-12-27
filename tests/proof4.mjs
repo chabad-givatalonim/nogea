@@ -40,7 +40,19 @@ subprocess.run([FFMPEG, "-i", "/data/p4/cut.wav", "-c:a", "aac", "-b:a", "192k",
     const f = colors.pop(), d = new Uint8Array(f.allocationSize());
     await f.copyTo(d);
     const flat = Math.max(...list.flatMap(([r, g, b], i) => { const y = .2126 * r + .7152 * g + .0722 * b, o = 1080 * 1920 + (i * 120 + 50) * 1080 + 500; return [d[(i * 240 + 100) * 1080 + 501] - 16 - 219 * y / 255, d[o] - 128 - 224 * (b - y) / 1.8556 / 255, d[o + 1] - 128 - 224 * (r - y) / 1.5748 / 255].map(Math.abs); }));
-    return { probe: JSON.parse(probe), took, flat: +flat.toFixed(1), disk: out instanceof File, data: btoa(s) };
+    // A browser that shows a film lighter on a canvas, as Safari does: the finished video still says what the clip said
+    const P = OffscreenCanvasRenderingContext2D.prototype, real = P.drawImage, still = async () => {
+      const x = new OffscreenCanvas(1080, 1920).getContext('2d', { alpha: false }), c = await V.colorsOf(x), clip = await V.open(file), feed = new V.Feed(clip, [1]);
+      (await feed.next()).draw(x, 0, 0, clip.w, clip.h, 0, 0, 1080, 1920);
+      c.push(0); c.pop().close(); await feed.close();
+      return { curve: c.curve, data: c.data.slice(), seen: x.getImageData(0, 0, 1080, 1920).data };
+    };
+    const plain = await still();
+    P.drawImage = function (pic, ...a) { real.call(this, pic, ...a); if (pic instanceof VideoFrame) { this.globalCompositeOperation = 'screen'; this.fillStyle = 'rgb(30,30,30)'; this.fillRect(...a.slice(-4)); this.globalCompositeOperation = 'source-over'; } };
+    const light = await still(), apart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return +(s / a.length).toFixed(2); };
+    P.drawImage = real;
+    const mend = { none: plain.curve === null, light: apart(plain.seen, light.seen), left: apart(plain.data, light.data) };
+    return { mend, probe: JSON.parse(probe), took, flat: +flat.toFixed(1), disk: out instanceof File, data: btoa(s) };
   }, { S, kbps, n });
 } finally { await b.close(); }
 const mp4 = join(dir, `${name}-out.mp4`);
@@ -55,5 +67,6 @@ report('every frame is the right one', c.wrong === 0, `${n - c.wrong} of ${n}, a
 report('picture and sound together', c.sync.length >= 5 && Math.max(...c.sync.map(Math.abs)) <= 5, `flash to beep, ms: ${c.sync.join(', ')}`);
 // The conversion itself is exact (see web.flat). Deep colours may still move a little in the compression of the software encoder that a test browser has
 report('colours before the compression', web.flat <= 1, `${web.flat} of 255 apart at most`);
+report('a browser that shows films lighter', web.mend.none && web.mend.light > 8 && web.mend.left < 1, `${web.mend.light} of 255 lighter on the canvas, ${web.mend.left} in what is written; and here nothing is mended`);
 report('colours in the file', c.color.skin <= 3 && c.color.gray <= 3 && Math.max(...Object.values(c.color)) <= 10 && c.tags === 'bt709/bt709/bt709/tv', `skin ${c.color.skin}, gray ${c.color.gray}, deep colours ${Math.max(...Object.values(c.color))} of 255, tagged ${c.tags}`);
 console.log(`  ${(n / 30).toFixed(1)} s of video in ${(web.took.video / 1000).toFixed(1)} s; ms: ${JSON.stringify(web.took)}; written straight to the disk: ${web.disk}`);

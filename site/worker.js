@@ -121,7 +121,7 @@ const network = f => net.run(f), table = x => net.table(x);
 // ---------- what the engine asks the browser to make, and Python cannot wait for (Need in site.py) ----------
 const V = () => import('./video.js');
 const made = new Map();                                      // finished videos, and the file that is being taken in, until Python puts them in their place
-let thumb = null, free = 1e12;
+let thumb = null, free = 1e12, latest = 0;                    // latest: the recording that counts, when one was left in the middle
 async function clipsOf(list) {
   const { open } = await V();
   return Promise.all(list.map(async c => Object.assign(await open(blobAt(c.file), c.cx), { frames: c.frames })));
@@ -138,7 +138,7 @@ const BRING = {
   },
   async stills({ path, times, w, h }, what) {
     const { stills } = await V(), clips = await clipsOf(JSON.parse(site.note(path)) ?? [{ file: path, cx: 0.5 }]);
-    try { site.brought(what, (await stills(clips[0], times, w, h)).map(i => i.data)); } finally { close(clips); }
+    try { site.brought(what, (await stills(clips[0], times, w, h, move)).map(i => i.data)); } finally { close(clips); }
   },
   async listen({ work }) {
     const FS = py.FS, files = {}, words = '/data/dictionary.json';
@@ -150,13 +150,13 @@ const BRING = {
     hush();
   },
   async record({ key, S, clips: list, sound, kbps }) {
-    const aac = py.FS.readFile(sound), { load, open, output, record } = await V(), clips = await clipsOf(list), media = {}, shots = new Map();
+    const mine = ++latest, aac = py.FS.readFile(sound), { load, open, output, record } = await V(), clips = await clipsOf(list), media = {}, shots = new Map();
     for (const b of S.broll) media[b.file] ??= await load(blobAt(b.file), b.kind);
     for (const k of [...S.layers.map(l => l.img), S.anim?.disc]) if (k && !shots.has(k)) shots.set(k, await picture(k));
     const logo = S.anim && await open(blobAt(site.anim())), big = crypto.randomUUID(), to = await output(disk.dir, big);
     disk.hold.add(big);
     try {
-      await record(S, { clips, media, logo, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => site.far(x), stopped: () => !site.going() });
+      await record(S, { clips, media, logo, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => { move(); site.far(x); }, stopped: () => mine !== latest || !site.going() });
     } catch (e) { await to.drop(); throw e; } finally { close([...clips, ...Object.values(media).map(m => m.clip).filter(Boolean), ...(logo ? [logo] : [])]); }
     const file = await to.done();
     made.set(key, file instanceof File ? Object.assign(file, { big }) : file);
@@ -178,17 +178,39 @@ const ears = () => second ??= (async () => {
 })();
 function hush() { second?.then(e => e.end(), () => {}); second = null; }
 
+// A phone may take the chip that reads and writes video away when another app is opened, with an error or without a word. Then the same thing is made again when the person is back
+const CHIP = ['clip', 'stills', 'record'], waiting = [];
+let hidden = false, left = 0, moved = 0;                     // is the page out of sight, how many times it was, and when the work last moved
+const move = () => { moved = Date.now(); };
+async function moving(work) {
+  let clock, was = Date.now();
+  move();
+  const still = new Promise((_, no) => {
+    clock = setInterval(() => {
+      const now = Date.now();
+      if (hidden || now - was > 5000) move(); else if (now - moved > 45e3) no(new Error('still'));           // a gap: this worker itself was asleep
+      was = now;
+    }, 1000);
+  });
+  try { return await Promise.race([work, still]); } finally { clearInterval(clock); }
+}
+
 /** One call of Python. When it asks for something, that is made and the call starts again */
 async function python(name, ...args) {
-  for (;;) {
+  for (let again = 0; ;) {
     const r = JSON.parse(site.ask(name, ...args));
     if (!r.need) return r.ok;
-    const what = JSON.parse(r.need);
+    const what = JSON.parse(r.need), was = left, job = CHIP.includes(what.kind);
     if (name === 'step') await disk.save();
-    try { await BRING[what.kind](what, r.need); } catch (e) {
+    try { await (job ? moving(BRING[what.kind](what, r.need)) : BRING[what.kind](what, r.need)); again = 0; } catch (e) {
       console.warn(what.kind, String(e?.stack ?? e));
+      const text = `${e?.name} ${e?.message}`, taken = /reclaimed/i.test(text), why = !taken && /no room|quota/i.test(text) ? 'full' : e?.message;
       if (what.kind === 'listen') hush();
-      if (String(e?.message) !== 'stopped') site.failed(r.need, WHY[/no room|quota/i.test(`${e?.name} ${e?.message}`) ? 'full' : e?.message] ?? WHY[what.kind] ?? WHY.clip);
+      if (job && !['full', 'stopped'].includes(why) && ++again < (taken || left > was || why === 'still' ? 4 : 2)) {
+        if (hidden) await new Promise(ok => waiting.push(ok));
+        continue;
+      }
+      if (why !== 'stopped') site.failed(r.need, WHY[why] ?? WHY[what.kind] ?? WHY.clip);
     }
     await room();
   }
@@ -262,7 +284,7 @@ const upload = args => turn = turn.catch(() => {}).then(async () => {           
 });
 
 // ---------- start ----------
-async function start({ role = 'engine' } = {}) {
+async function start({ role = 'engine', most } = {}) {
   const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); }, ear = role === 'ear';
   const files = Promise.all([...(ear ? LISTEN : ENGINE).map(f => 'engine/' + f), ...(ear ? ['vocab.txt.gz'] : ASSETS).map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
   const settings = ear || web(HERE + 'settings.json', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').catch(() => '');
@@ -288,7 +310,7 @@ async function start({ role = 'engine' } = {}) {
     await room();
     site = py.pyimport('site_');
     await general(await settings);
-    site.begin();
+    site.begin(most ?? 60);
     took.kept = !!(disk.dir && disk.db);
   }
   mark('engine');
@@ -316,6 +338,8 @@ async function listen({ files }) {
 }
 
 const DO = {
+  /** The person went to another app, or is back */
+  away({ off }) { hidden = off; if (off) left++; else waiting.splice(0).forEach(ok => ok()); },
   start: how => Promise.race([start(how), lost]),
   listen,
   api,

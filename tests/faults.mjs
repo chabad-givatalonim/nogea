@@ -1,5 +1,5 @@
 // What the page says when something is wrong, and that the work goes on afterwards.
-//   node tests/faults.mjs <folder for results> <a short clip with speech> <folder with hevc.mov mute.mov quiet.mov text.mp4> [names of cases]
+//   node tests/faults.mjs <folder for results> <a short clip with speech> <folder with hevc.mov mute.mov quiet.mov spatial.mov text.mp4> [names of cases]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { open, report } from './browser.mjs';
@@ -99,6 +99,37 @@ const CASES = {
     await shot('back');
     await status(page, ['done']);
     report('closed while it makes the video: goes on by itself', true);
+  },
+  async apps(b, shot) {                                                        // another app is opened, and the phone takes the video chip away
+    const { page } = b, inside = code => page.evaluate(async code => (await import(new URL('site/page.js', location.href).href)).ask('py', { code: `import js; js.eval(${JSON.stringify(code)}); 0` }), code);
+    const away = off => page.evaluate(off => { Object.defineProperty(document, 'hidden', { value: off, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, off);
+    const share = n => page.waitForFunction(n => S.state.projects[0].status === 'rendering' && S.state.projects[0].progress > n, n, { timeout: 60000, polling: 50 });
+    await b.context.route('**/site/worker.js', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()).replace('now - moved > 45e3', 'now - moved > 4e3') }); });
+    await page.goto(b.url + '');
+    await home(page);
+    await choose(page, clip);
+    await page.waitForFunction(() => S.screen === 'edit' && S.pv, null, { timeout: 90000 });
+    await page.locator('#top [data-do=approve]').click();
+    await page.locator('#modal #yes').click();
+    await share(0.2);
+    await away(true);
+    await inside(`{ const P = VideoEncoder.prototype, real = P.encode; self.taken = 0; P.encode = function (...a) { if (!self.taken++) throw new DOMException('Codec reclaimed due to inactivity.', 'QuotaExceededError'); return real.apply(this, a); }; }`);
+    await page.waitForTimeout(1500);
+    report('the chip is taken: it waits, and nobody is told of an error', await page.evaluate(() => S.state.projects[0].status) === 'rendering');
+    await away(false);
+    await share(0.3);
+    await inside(`{ const P = VideoDecoder.prototype, { decode, flush } = P, end = Date.now() + 3000, mute = new Set(); P.decode = function (...a) { if (Date.now() < end) mute.add(this); if (!mute.has(this)) return decode.apply(this, a); }; P.flush = function () { return mute.has(this) ? new Promise(() => { }) : flush.apply(this); }; }`);
+    await status(page, ['done', 'error'], 90000);
+    await shot('apps');
+    report('and back again, also from a chip that went silent: the video is ready', await page.evaluate(() => S.state.projects[0].status) === 'done', await text(page));
+  },
+  async two(b) {                                                               // a new iPhone writes the sound twice, once in a way that others cannot read
+    const { page } = b;
+    await page.goto(b.url + '');
+    await home(page);
+    await choose(page, join(odd, 'spatial.mov'));
+    await page.waitForFunction(() => ['edit', 'failed'].includes(S.screen), null, { timeout: 90000 });
+    report('two sound tracks', await page.evaluate(() => S.screen === 'edit' && S.data.doc.lines.length > 1), await text(page, '#rows').catch(() => 'no lines'));
   },
   async room(b, shot) {
     const { page } = b;

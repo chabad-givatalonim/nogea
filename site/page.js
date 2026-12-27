@@ -74,6 +74,7 @@ const hear = {};
 export const on = (what, fn) => { hear[what] = fn; };
 const worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
 export const ask = connect(worker, (what, v) => hear[what]?.(v));
+document.addEventListener('visibilitychange', () => ask('away', { off: document.hidden }));
 let begin, broken;
 export const started = new Promise((ok, no) => { begin = ok; broken = no; });
 started.catch(() => { });
@@ -87,8 +88,8 @@ function sorry(title, text, again) {
 /** What an old browser lacks. Without these nothing here can work */
 async function able() {
   if (!self.VideoDecoder || !self.VideoEncoder || !self.OffscreenCanvas || !self.WebAssembly || !self.DecompressionStream || !navigator.storage?.getDirectory) return false;
-  const small = { codec: 'avc1.42e028', width: 1080, height: 1920, bitrate: 5e6, framerate: 30 };
-  return !!(await VideoEncoder.isConfigSupported(small).catch(() => null))?.supported;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) if ((await VideoEncoder.isConfigSupported({ codec, width: 1080, height: 1920, bitrate: 5e6, framerate: 30 }).catch(() => null))?.supported) return true;
+  return false;
 }
 async function script(path) {
   await new Promise((ok, no) => { const s = Object.assign(document.createElement('script'), { src: HERE + path, onload: ok, onerror: () => no(new Error(path)) }); document.head.append(s); });
@@ -96,15 +97,16 @@ async function script(path) {
 (async () => {
   let early = null, picked = () => { };                                        // a clip may be chosen at once, before everything is here
   $('#drop').onclick = () => {
-    const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*', multiple: true });
-    i.onchange = () => { if (!i.files.length) return; early = [...i.files]; const p = $('#load p'); if (p) p.textContent = 'הסרטון נבחר. העבודה מתחילה מיד כשהעורך מוכן.'; picked(); };
+    const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*', multiple: true, hidden: true });
+    document.body.append(i);                                                   // in the page, or a phone may forget it before the person has chosen
+    i.onchange = () => { i.remove(); if (!i.files.length) return; early = [...i.files]; const p = $('#load p'); if (p) p.textContent = 'הסרטון נבחר. העבודה מתחילה מיד כשהעורך מוכן.'; picked(); };
     i.click();
   };
   if (!await able()) return sorry('הדפדפן הזה ישן מדי', 'כדי לערוך כאן סרטונים צריך דפדפן עדכני: Safari באייפון עם iOS 17 ומעלה, או Chrome באנדרואיד ובמחשב. כדאי לעדכן, או לפתוח את העמוד במכשיר אחר.');
   let seen = 0;
   on('load', n => { seen = Math.max(seen, n); bar(Math.min(0.99, seen / WHOLE)); const l = $('#load'); if (l) l.hidden = false; });
   const css = net(HERE + 'source/engine/web/stage.css').then(r => r.text());
-  const engine = ask('start', { role: 'site' });
+  const engine = ask('start', { role: 'site', most: matchMedia('(pointer: coarse)').matches ? 46 : 60 });       // MB of a finished video. Chrome on Android shares no file of more than 50
   engine.catch(broken);
   document.head.append(Object.assign(document.createElement('style'), { textContent: (await css).replaceAll('url("/fonts/', `url("${HERE}source/assets/fonts/`) }));
   await script('source/engine/web/stage.js');
