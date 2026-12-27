@@ -18,6 +18,7 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 
 /* the management window, and the drawing of the one step on GitHub that cannot be filled in ahead */
 #b-own { flex-wrap: wrap; justify-content: flex-start; }
+#b-own[hidden] { display: none; }
 #b-own .grow { flex: 1 0 100%; color: #8a5a10; }
 .n-to b { color: inherit; }
 #g-save { width: 100%; margin: 16px 0 8px; }
