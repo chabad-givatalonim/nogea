@@ -66,6 +66,7 @@ dress = b => {
 };
 { const was = momCard; momCard = (...a) => { const n = was(...a); tidy(n); return n; }; }
 { const was = sample; sample = (b, k, url) => was(b, k, () => bring(url)); }
+{ const was = home; home = () => { was(); const l = $('#low'); if (l) l.textContent = l.textContent.replace('בדיסק', 'במכשיר'); }; }
 find = () => { };                                                         // melodies from Drive: only in the computer program
 
 // ---------- the player: paint() of the finished video on a canvas, and the sound of the cut with the melody already in it ----------

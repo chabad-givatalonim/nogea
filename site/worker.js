@@ -17,10 +17,13 @@ const HOME = '/nogea/source', FOLDERS = { NOGEA_DATA: '/data', NOGEA_SHARED: '/d
 let py = null, core = null, site = null, disk = null;
 const tell = (what, value) => postMessage({ tell: what, value });
 
-// The big files that almost never change are kept on this device after the first visit. LIB: another name when one of them does change (tests/page.mjs checks)
-const LIB = 'nogea-1', KEEP = /\/(lib|source\/assets)\/[^?]+$/, web = self.fetch.bind(self);
-let got = 0;                                                 // bytes that arrived, for the progress bar
-self.fetch = async (what, how) => {
+// The big files that almost never change are kept on this device after the first visit. LIB: made of what is in them, so a change gives another name (tests/static.mjs says which)
+const LIB = 'nogea-d6a13a3b', KEEP = /\/(lib|source\/assets)\/[^?]+$/, web = self.fetch.bind(self);
+let got = 0, cut;                                            // bytes that arrived, for the progress bar. cut(): the network was lost, and whoever waits for a file would wait for ever
+const lost = new Promise((_, no) => { cut = no; });
+lost.catch(() => {});
+self.fetch = (what, how) => load(what, how).catch(e => { cut(new Error('offline')); throw e; });
+const load = async (what, how) => {
   const url = String(what?.url ?? what), keep = KEEP.test(url) && await self.caches?.open(LIB).catch(() => null);
   const had = keep && await keep.match(url).catch(() => null);
   if (had) return had;
@@ -184,12 +187,14 @@ async function python(name, ...args) {
     try { await BRING[what.kind](what, r.need); } catch (e) {
       console.warn(what.kind, String(e?.stack ?? e));
       if (what.kind === 'listen') hush();
-      if (String(e?.message) !== 'stopped') site.failed(r.need, WHY[what.kind] ?? WHY.clip);
+      if (String(e?.message) !== 'stopped') site.failed(r.need, WHY[/no room|quota/i.test(`${e?.name} ${e?.message}`) ? 'full' : e?.message] ?? WHY[what.kind] ?? WHY.clip);
     }
     await room();
   }
 }
 const WHY = {
+  offline: 'אין כרגע חיבור לאינטרנט, והוא דרוש בסרטון הראשון. כדאי להתחבר ולנסות שוב',
+  full: 'אין מספיק מקום פנוי במכשיר הזה. כדאי לפנות מקום ולנסות שוב',
   clip: 'הדפדפן לא הצליח לקרוא את הסרטון. כדאי לנסות שוב, או לפתוח את האתר בדפדפן אחר',
   listen: 'התמלול נעצר באמצע. כדאי לסגור לשוניות אחרות ולנסות שוב',
   record: 'הכנת הסרטון נעצרה באמצע. כדאי לסגור לשוניות אחרות ולנסות שוב',
@@ -247,7 +252,7 @@ const upload = args => turn = turn.catch(() => {}).then(async () => {           
   }
   await room();
   if (free < file.size + 2e8) throw new Error('full');
-  made.set('up', await disk.keep(file, x => tell('copied', x)));
+  made.set('up', await disk.keep(file, x => tell('copied', x)).catch(e => { console.warn(String(e)); throw new Error('full'); }));
   const r = await api({ method: 'POST', path });
   made.delete('up');
   if (raw && r.code === 200) { r.json.id = await python('arrived', r.json.name, JSON.stringify(info)); await disk.save(); go(); }
@@ -285,7 +290,10 @@ async function start({ role = 'engine' } = {}) {
   mark('engine');
   await heavy;
   mark('ready');
-  if (site) go();
+  if (site) {
+    go();
+    self.caches?.keys().then(all => all.filter(k => k.startsWith('nogea-') && k !== LIB).forEach(k => caches.delete(k)), () => {});       // files of an older version
+  }
   return took;
 }
 /** Two tabs would write over each other's work */
@@ -300,7 +308,7 @@ async function listen({ files }) {
 }
 
 const DO = {
-  start,
+  start: how => Promise.race([start(how), lost]),
   listen,
   api,
   upload,

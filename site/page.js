@@ -5,7 +5,7 @@ import { connect } from './connect.js';
 const HERE = new URL('../', import.meta.url).href, $ = s => document.querySelector(s);
 const OURS = /^\/(api|m|out|logo|lib|tune)\b/, WHOLE = 57e6;                 // bytes of the first visit
 
-// ---------- the words. The left side is the computer's, exactly as app.js has it (tests/page.mjs checks that it is still there) ----------
+// ---------- the words. The left side is the computer's, exactly as app.js has it (tests/static.mjs checks that it is still there) ----------
 export const SAY = [
   ['נוגע בפרשה – עורך הסרטונים', 'נוגע בפרשה'],
   ['גרור לכאן צילום מהטלפון', 'לבחירת סרטון'],
@@ -20,6 +20,7 @@ export const SAY = [
   [/התיקייה "[^"]*" עוד ריקה\./g, 'עוד אין כאן מנגינות.', 'התיקייה "${esc(M.folder)}" עוד ריקה.'],
   ['אלה הקלטות של אמנים, והרשתות עלולות לזהות חלק מהן ולהשתיק את הסרטון.', 'הקלטה של אמן? הרשתות עלולות לזהות אותה ולהשתיק את הסרטון.'],
   ['תמונה אחרת מהמחשב', 'תמונה אחרת מהמכשיר'],
+  ['המקום בדיסק', 'המקום במכשיר', ''], ['מקום בדיסק', 'מקום במכשיר', ''],          // these two are the engine's, when it could not finish
 ];
 
 // ---------- pictures and sounds with an address of the worker. Nothing with such an address may go out to the network ----------

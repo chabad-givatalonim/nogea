@@ -4,7 +4,7 @@ import { FPS, H, W, clipOf, inside, layersAt, load, logoTimes, melted, middle, o
 
 /** The frames of a clip from one time to another. fresh(): the first one is here */
 class Reader {
-  constructor(clip, from, to, fresh) { Object.assign(this, { clip, from, to, line: [], over: false, done: false, fresh }); this.run().catch(e => console.warn(String(e))).finally(() => { this.done = true; }); }
+  constructor(clip, from, to, fresh) { Object.assign(this, { clip, from, to, line: [], over: false, done: false, fresh }); this.run().catch(e => this.over || console.warn(String(e))).finally(() => { this.done = true; }); }
   async run() {
     const { clip } = this;
     for await (const s of new MB.VideoSampleSink(clip.track).samples(Math.max(clip.first, clip.t0 + this.from), clip.t0 + this.to)) {

@@ -19,7 +19,7 @@ const files = async (click, f) => { const [c] = await Promise.all([page.waitForE
 const settled = () => page.waitForFunction(() => !Q.list.length && !Q.busy && S.pv && S.pv.sig === S.data.timeline.sig, null, { timeout: 30000 });
 const drawn = () => page.evaluate(() => { const c = document.querySelector('#pic'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 404) s += d[i]; return s; });
 try {
-  await page.goto(b.url + 'editor.html');
+  await page.goto(b.url + '');
   await page.waitForFunction(() => document.querySelector('#drop')?.onclick);
   await shot('first');
   await files(() => tap('#drop'), clip);
