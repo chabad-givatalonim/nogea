@@ -1,4 +1,4 @@
-// The whole path in WebKit, the engine of Safari: node tests/webkit.mjs <folder for results> <clip> [private]
+// The whole path in WebKit, the engine of Safari: node tests/webkit.mjs <folder for results> <clip> [private | <picture> <added clip> <melody>]
 // It is WebKit as Linux has it: the same JavaScript, storage, canvas and rules as on an iPhone, but not Apple's own chips that read and write video.
 // Needs: apt-get install webkit2gtk-driver gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly xvfb
 import { spawn, spawnSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { basename, join } from 'node:path';
 import { report, ROOT, serve } from './browser.mjs';
 
-const [dir, clip, how = ''] = process.argv.slice(2), BROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', t0 = Date.now(), screen = ':' + (100 + process.pid % 800);
+const [dir, clip, ...more] = process.argv.slice(2), how = more[0] === 'private' ? 'private' : '', given = { '/__clip': clip, ...(more.length === 3 && Object.fromEntries(more.map((f, i) => [`/__${['picture', 'extra', 'tune'][i]}`, f]))) }, BROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', t0 = Date.now(), screen = ':' + (100 + process.pid % 800);
 mkdirSync(dir, { recursive: true });
 
 // What the page does by itself, as a person would
@@ -21,8 +21,10 @@ async function drive() {
     const got = await until('the list', () => typeof S !== 'undefined' && S.screen === 'home' && !document.querySelector('#load') || document.querySelector('.center h2')?.textContent);
     if (got !== true) throw new Error('the page says: ' + got);
     await say('ok', 'the editor opens');
-    const file = new File([await (await fetch('/__clip')).blob()], document.documentElement.dataset.clip, { type: 'video/quicktime' });
-    uploadRaw([file]);
+    const file = async (at, name, type) => new File([await (await fetch(at)).blob()], name, { type }), touch = HTMLInputElement.prototype.click;
+    let hand = null;                                            // what is chosen the next time that the page asks for a file
+    HTMLInputElement.prototype.click = function () { if (this.type !== 'file' || !hand) return touch.call(this); Object.defineProperty(this, 'files', { value: [hand], configurable: true }); hand = null; this.dispatchEvent(new Event('change', { bubbles: true })); };
+    uploadRaw([await file('/__clip', document.documentElement.dataset.clip, 'video/quicktime')]);
     if (document.documentElement.dataset.loud) setInterval(() => { const p = S.state?.projects[0]; say('log', `${p?.status} ${p?.stage} ${Math.round(100 * p?.progress)}%`); }, 2000);
     await until('the review', () => { const p = S.state.projects[0]; if (p?.status === 'error') throw new Error('it says: ' + p.error); return S.screen === 'edit' && S.pv && S.data.scene; });
     await wait(2500);
@@ -46,6 +48,27 @@ async function drive() {
     for (const k of ['input', 'change']) seek.dispatchEvent(new Event(k, { bubbles: true }));
     await wait(3000);
     await say('shot', 'ending');
+    if (document.documentElement.dataset.all) {
+      const go = async t => { seek.value = t; for (const k of ['input', 'change']) seek.dispatchEvent(new Event(k, { bubbles: true })); await wait(2500); }, quiet = () => !Q.list.length && !Q.busy && S.pv?.sig === S.data.timeline.sig;
+      tab('pic'); await wait(500);
+      hand = await file('/__picture', 'desert.jpg', 'image/jpeg'); document.querySelector('.mom .slot').click();
+      await until('the picture', () => S.data.doc.broll.some(m => m.file), 30000);
+      document.querySelector('#addm').click(); await wait(500);
+      [...document.querySelectorAll('#modal [data-line]:not([disabled])')].at(-2).click();
+      await until('another moment', () => S.data.doc.broll.length > 1 && quiet(), 30000);
+      hand = await file('/__extra', 'waves.mp4', 'video/mp4'); document.querySelector('.mom .slot:not(.full)').click();
+      await until('the added clip', () => S.data.doc.broll.filter(m => m.file).length === 2 && quiet(), 40000);
+      const rolls = S.data.scene.broll.toSorted((a, b) => a.start - b.start);
+      await go(rolls[0].start + 0.6); await say('shot', 'first');
+      await go(rolls[1].start + 0.6); await say('shot', 'second');
+      await say('ok', 'a picture and an added clip', rolls.map(b => `${b.kind} ${b.start.toFixed(1)} to ${b.end.toFixed(1)}`).join(', '));
+      tab('mus'); await wait(500);
+      hand = await file('/__tune', 'tune.mp3', 'audio/mpeg'); document.querySelector('#m-add').click();
+      await until('the melody', () => S.data.timeline.bed?.file && /bed/.test(S.sound), 60000);
+      await wait(2500); V.pause();
+      await say('shot', 'melody');
+      await say(V.duration > 1 && !V.error ? 'ok' : 'bad', 'a melody', `gain ${S.data.timeline.bed.gain.toFixed(2)}, the sound is ${V.duration.toFixed(1)} s`);
+    }
     tab('cov'); await wait(1500);
     await say('shot', 'cover');
     document.querySelector('#top [data-do=approve]').click(); await wait(600);
@@ -84,18 +107,18 @@ const server = createServer(async (q, r) => {
     return r.end('{}');
   }
   if (q.url.startsWith('/__file?')) { writeFileSync(join(dir, q.url.split('?')[1]), await body()); return r.end('{}'); }
-  if (q.url === '/__clip') { r.writeHead(200, { 'content-type': 'video/quicktime' }); return r.end(readFileSync(clip)); }
+  if (given[q.url]) return r.end(readFileSync(given[q.url]));
   if (q.url === '/__phone') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html><body style="margin:0"><iframe src="/" allow="autoplay; screen-wake-lock" style="width:390px;height:760px;border:0;display:block"></iframe></body>'); }          // the window itself cannot be as narrow as a phone
   if (q.url === '/') {
     r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
-    return r.end(readFileSync(join(ROOT, 'index.html'), 'utf8').replace('<html ', `<html data-clip="${basename(clip)}" data-how="${how}" ${process.env.LOUD ? 'data-loud="1" ' : ''}`).replace('</body>', `<script>${drive}\n${later}\n(sessionStorage.again ? later : drive)();</script></body>`));
+    return r.end(readFileSync(join(ROOT, 'index.html'), 'utf8').replace('<html ', `<html data-clip="${basename(clip)}" data-how="${how}" ${more.length === 3 ? 'data-all="1" ' : ''}${process.env.LOUD ? 'data-loud="1" ' : ''}`).replace('</body>', `<script>${drive}\n${later}\n(sessionStorage.again ? later : drive)();</script></body>`));
   }
   const p = await fetch(site.url + q.url.slice(1), { headers: q.headers.range ? { range: q.headers.range } : {} }), h = Object.fromEntries(['content-type', 'content-range', 'accept-ranges', 'cache-control'].map(k => [k, p.headers.get(k)]).filter(x => x[1]));
   r.writeHead(p.status, h); r.end(Buffer.from(await p.arrayBuffer()));
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 
-const env = { ...process.env, DISPLAY: screen, HOME: home, XDG_DATA_HOME: home + '/data', XDG_CACHE_HOME: home + '/cache', XDG_CONFIG_HOME: home + '/config', XDG_RUNTIME_DIR: home, GDK_SCALE: '2', LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_DMABUF_RENDERER: '1', NO_AT_BRIDGE: '1', LC_ALL: 'C.UTF-8' };
+const env = { ...process.env, DISPLAY: screen, HOME: home, XDG_DATA_HOME: home + '/data', XDG_CACHE_HOME: home + '/cache', XDG_CONFIG_HOME: home + '/config', XDG_RUNTIME_DIR: home, GDK_SCALE: '2', LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_DMABUF_RENDERER: '1', NO_AT_BRIDGE: '1', LC_ALL: 'C.UTF-8', GST_PLUGIN_FEATURE_RANK: 'mpeg4vparse:NONE' };          // the media layer of Linux sometimes takes a sound for an old kind of film, and falls
 for (const k of Object.keys(env)) if (/_proxy$/i.test(k)) delete env[k];
 const x = spawn('Xvfb', [screen, '-screen', '0', '2048x1536x24'], { stdio: 'ignore' });
 await new Promise(ok => setTimeout(ok, 1200));

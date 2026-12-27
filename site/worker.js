@@ -18,7 +18,7 @@ let py = null, core = null, site = null, disk = null;
 const tell = (what, value) => postMessage({ tell: what, value });
 
 // The big files that almost never change are kept on this device after the first visit. LIB: made of what is in them, so a change gives another name (tests/static.mjs says which)
-const LIB = 'nogea-d6a13a3b', KEEP = /\/(lib|source\/assets)\/[^?]+$/, web = self.fetch.bind(self);
+const LIB = 'nogea-a8b7a87c', KEEP = /\/(lib|source\/assets)\/[^?]+$/, web = self.fetch.bind(self);
 let got = 0, cut;                                            // bytes that arrived, for the progress bar. cut(): the network was lost, and whoever waits for a file would wait for ever
 const lost = new Promise((_, no) => { cut = no; });
 lost.catch(() => {});
@@ -54,10 +54,10 @@ function lazy(FS, path, blob, at = blob.lastModified ?? Date.now()) {
   if (FS.analyzePath(path).exists) FS.unlink(path);
   on.createNode(FS.lookupPath(parent(path)).node, path.slice(path.lastIndexOf('/') + 1), on.FILE_MODE, 0, blob, new Date(at));
 }
-/** What stands behind a file of Python: the blob itself, or a new one with what is in memory */
+/** What stands behind a file of Python: the blob itself, or a new one with what is in memory. type: a player goes by it, and a file on the disk does not know its own */
 function blobAt(path, type = '') {
   const { node } = py.FS.lookupPath(path, { follow: true }), c = node.contents;
-  return c instanceof Blob ? c : new Blob([c.slice(0, node.usedBytes)], { type });
+  return !(c instanceof Blob) ? new Blob([c.slice(0, node.usedBytes)], { type }) : type && c.type !== type ? c.slice(0, c.size, type) : c;
 }
 
 // ---------- ffmpeg ----------

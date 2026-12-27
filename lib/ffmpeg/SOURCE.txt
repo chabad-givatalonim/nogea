@@ -1,4 +1,7 @@
-ffmpeg-core.js and ffmpeg-core.wasm.gz are the unmodified files of the npm package @ffmpeg/core 0.13.0 (single thread; the .wasm file is only gzipped).
+ffmpeg-core.js is the unmodified file of the npm package @ffmpeg/core 0.13.0 (single thread). ffmpeg-core.wasm.gz is its .wasm file, gzipped, with one change that was
+made on 27 December 2026: 64 long functions have an empty block at their end that is never entered, so that Safari does not compile them a second time, which took minutes
+and more than a gigabyte of memory. What they do is the same. The change is made by ../../tools/calm_ffmpeg.py, from the .wasm file of the package.
+
 They contain FFmpeg 9.0.2, configured with --enable-gpl, with x264, libvpx, dav1d, LAME, Opus, Vorbis, Theora, libwebp, FreeType, FriBidi, HarfBuzz, libass, zimg and zlib.
 
 Licence: GNU General Public License, version 2 or later. They are distributed here under version 3: ../../credits/GPL-3.txt

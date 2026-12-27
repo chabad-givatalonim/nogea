@@ -201,12 +201,15 @@ loadPreview = () => {
   if (!S.pv) w.textContent = live().length ? 'מכין תצוגה…' : 'כל הכתוביות הוצאו';
 };
 /** Another sound under the same place in the talk */
+let silent = 0;                                                // how many times in a row it did not load
 async function swap(key, T, scene, bed) {
   const url = URL.createObjectURL(await ask('sound', { id: S.pid, file: T.preview, bed: bed?.file, gain: bed?.gain }));
   if (S.sound !== key || S.screen !== 'edit') return URL.revokeObjectURL(url);
   const was = S.pv, at = V.currentTime, off = was ? at - (was.cap[S.capId] || [at])[0] : 0, playing = was && !V.paused, c = was && T.cap[S.capId], old = V.src;
   S.pv = T; S.pvScene = scene;
   V.src = url;
+  V.onerror = () => { if (S.sound === key && silent++ < 4) { S.sound = ''; setTimeout(loadPreview, 300 * silent); } };
+  V.oncanplay = () => { silent = 0; };
   if (old) URL.revokeObjectURL(old);
   V.currentTime = clamp(c ? c[0] + Math.max(0, off) : at, 0, T.total);
   if (S.hear && bed && S.tab === 'mus') { S.hear = false; V.currentTime = 0; V.play().catch(() => { }); } else if (playing) V.play().catch(() => { });

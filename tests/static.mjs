@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { ROOT, report } from './browser.mjs';
 
 const read = f => readFileSync(join(ROOT, f), 'utf8'), app = read('source/web/app.js'), worker = read('site/worker.js');
@@ -23,6 +24,13 @@ const lists = /const MODULES = \[[\s\S]*?const ASSETS = \[[^\]]*\];/.exec(worker
 const size = [...ENGINE.map(f => 'source/engine/' + f), ...ASSETS.map(f => 'source/assets/' + f), 'site/site.py', 'lib/ear/ear.bin', 'lib/ffmpeg/ffmpeg-core.wasm.gz', ...['numpy', 'pillow'].map(k => kept.find(f => f.includes(`pyodide/${k}-`))), 'lib/pyodide/pyodide.asm.wasm', 'lib/pyodide/python_stdlib.zip', 'lib/pyodide/pyodide-lock.json'].reduce((s, f) => s + statSync(join(ROOT, f)).size, 0);
 const whole = +/WHOLE = ([\de.]+)/.exec(read('site/page.js'))[1];
 report('the progress bar', Math.abs(size / whole - 1) < 0.04, `${(size / 1e6).toFixed(1)} MB, the bar expects ${whole / 1e6}`);
+
+// 3b. No function of ffmpeg is so long that Safari chokes on it (tools/calm_ffmpeg.py)
+const wasm = gunzipSync(readFileSync(join(ROOT, 'lib/ffmpeg/ffmpeg-core.wasm.gz'))), long = [];
+let p = 8;
+const number = () => { let n = 0, s = 0, b; do { b = wasm[p++]; n |= (b & 127) << s; s += 7; } while (b & 128); return n; };
+while (p < wasm.length) { const kind = wasm[p++], end = number() + p; if (kind === 10) for (let n = number(); n--;) { const s = number(); if (s >= 30000 && s <= 100000) long.push(s); p += s; } p = end; }
+report('ffmpeg is calm in Safari', !long.length, `${long.length} functions of 30,000 to 100,000 bytes`);
 
 // 4. Nothing private and nothing foreign: no address of another site in what the page loads
 const ours = [...walk('site').filter(f => /\.(js|css|py)$/.test(f)), 'index.html'], foreign = ours.flatMap(f => [...read(f).matchAll(/https?:\/\/(?!localhost|www\.w3\.org)[^\s'"`)<>]+/g)].map(m => `${f}: ${m[0]}`));
