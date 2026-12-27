@@ -1,6 +1,8 @@
 /* On top of source/web/app.css: what a site does not have, and a phone. */
+:root { color-scheme: only light; }
 html { overflow: hidden; }
-body { height: var(--h, 100dvh); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+html, body { overscroll-behavior: none; }
+body { height: var(--h, 100dvh); -webkit-text-size-adjust: 100%; }
 button, .btn, summary { touch-action: manipulation; }
 a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 
@@ -40,6 +42,7 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 .gh i::before { content: attr(data-n); display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--hi); color: var(--navy); font: 700 15px/26px "Rubik", sans-serif; text-align: center; }
 
 @media (max-width: 760px) {
+  input, textarea, select { font-size: max(16px, 1em); }                       /* with smaller letters an iPhone enlarges the whole page when a field is touched */
   #top { height: 58px; gap: 4px; padding: 0 10px; }
   #top .logo { width: 38px; height: 38px; border-radius: 10px; }
   #top h1 { font-size: 19px; margin-inline-start: 6px; }

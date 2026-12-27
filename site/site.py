@@ -214,7 +214,9 @@ class Shown(BaseException):
 def begin(most=60):
     """The engine's modules with the browser behind their doors, and the work that was left in the middle. Called once by worker.js.
     most: MB of a finished video."""
+    import cv2
     import numpy as np
+    from PIL import Image
 
     import audio
     import brand
@@ -320,6 +322,30 @@ def begin(most=60):
         w_faces.main()
     engine.run_worker = builder.run_worker = run_worker
 
+    # A whole cover at once takes this arithmetic more than 200 MB, and Python never gives memory back. One band after the other comes to the same
+    bands, real_over, real_png = lambda x: [slice(y, y + 160) for y in range(0, len(x), 160)], paint.Canvas.over, paint.Canvas.png
+
+    def banded(fn):
+        return lambda *a: np.concatenate([fn(*(x[b] if isinstance(x, np.ndarray) else x for x in a)) for b in bands(a[0])])
+
+    def over_it(self, color, mask, alpha=1.0):
+        mask = np.asarray(mask)
+        for b in bands(self.a):
+            part = SimpleNamespace(c=self.c[b], a=self.a[b])
+            real_over(part, color if np.ndim(color) < 2 else color[b], mask[b], alpha)
+            self.c[b], self.a[b] = part.c, part.a
+
+    def png(self):
+        if len(self.a) < 1000:
+            return real_png(self)
+        parts = [Image.open(io.BytesIO(real_png(SimpleNamespace(c=self.c[b], a=self.a[b])))) for b in bands(self.a)]
+        im, out = Image.new(max((p.mode for p in parts), key=len), (self.a.shape[1], len(self.a))), io.BytesIO()
+        for p, b in zip(parts, bands(self.a)):
+            im.paste(p, (0, b.start))
+        im.save(out, "PNG", compress_level=1)
+        return out.getvalue()
+    cv2.addWeighted, cv2.cvtColor, paint.Canvas.over, paint.Canvas.png = banded(cv2.addWeighted), banded(cv2.cvtColor), over_it, png
+
     # Captions, logos and their times are the engine's. What is drawn is drawn once, when somebody asks to see it, and serves the preview and the video
     class Png(bytes):
         key = ""
@@ -407,7 +433,7 @@ def begin(most=60):
         if not browser.made(key, str(out)):
             m4a = Path("/nogea/sound.m4a")         # not in the work folder: scene() empties it whenever the screen asks how the video looks
             common.run([FFMPEG, "-y", "-v", "error", "-i", sound, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-t", "%.4f" % (n / FPS), m4a])
-            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(min(max_mb, most) * 8000 / (n / FPS)) - 200))          # as in compose.render
+            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(most * 8000 / (n / FPS)) - 200))          # as in compose.render. max_mb is not for here: in a chat no file above 30 MB can be sent
     compose.Layer, compose.Anim, compose.VideoClip, compose.render = Layer, Anim, Opened, render
 
     peek, real_build = [], audio.build

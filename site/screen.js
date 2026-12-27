@@ -108,7 +108,7 @@ async function awake() {
     try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { /* an old phone, or a battery that is almost empty */ }
   }
 }
-setInterval(awake, 1500);
+setInterval(() => { awake(); enter(); }, 1500);
 addEventListener('beforeunload', e => { if (coming || S.state?.projects.some(p => /^(working|rendering)$/.test(p.status))) e.preventDefault(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) player?.again(); else if (S.pid && Q.list.length) pump(); awake(); });
 on('brief', b => {
@@ -125,6 +125,29 @@ offline = off => {
   modal('<h3>העורך נעצר</h3><p>כל מה ששמרת נשאר. טעינה מחדש של העמוד מחזירה אותו.</p><div class="foot"><button class="btn main" id="again">לטעון מחדש</button></div>', true);
   $('#again').onclick = () => location.reload();
 };
+
+// ---------- the back button of a phone: it closes a window, then the large picture, then returns to the list. Only from the list it leaves the site ----------
+const kept = history.replaceState.bind(history), levels = () => !!S.pid + !!$('.edit.large') + !$('#modal').hidden;
+history.replaceState = (s, t, u) => kept(s ?? history.state, t, u);            // app.js writes only the address there
+let steps = history.state?.steps ?? 0;                                         // our own entries in the browser's history, one for each level. A browser counts only those that follow a touch
+const enter = () => { if (navigator.userActivation?.hasBeenActive !== false) while (steps < levels()) history.pushState({ steps: ++steps }, '', location.hash || '#'); };
+addEventListener('click', () => setTimeout(enter, 60), true);
+addEventListener('popstate', async e => {
+  const was = steps;
+  steps = e.state?.steps ?? 0;
+  if (steps >= was) return;
+  if (!$('#modal').hidden) $('#modal').click(); else if ($('.edit.large')) $('.edit').classList.remove('large');
+  else if (S.pid) { await flush(); go(''); } else history.back();
+});
+
+// ---------- fields that grow with what is written in them. Safari does it by itself only lately ----------
+if (!CSS.supports('field-sizing: content')) {
+  const grow = t => { if (!t.offsetWidth) return; t.style.height = 0; t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; };
+  const sizes = new ResizeObserver(list => list.forEach(e => grow(e.target))), F = '.mom textarea, .n-one textarea, .txts textarea', was = refresh;
+  new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) n.querySelectorAll('textarea').forEach(t => t.matches(F) && sizes.observe(t)); }).observe(document.body, { childList: true, subtree: true });
+  addEventListener('input', e => { if (e.target.matches?.(F)) grow(e.target); }, true);
+  refresh = (...a) => { was(...a); $$(F).forEach(grow); };
+}
 
 // ---------- the logo in the header, and pictures whose place is measured before they are on the page ----------
 dress = b => {
@@ -255,7 +278,7 @@ finished = async () => {
     ${COPY}<button class="btn" data-do="edit">רוצה לתקן משהו</button></div><p class="help">כדאי לשמור את הסרטון בטלפון או במחשב. ${FORGETS || 'הדפדפן עלול לפנות מקום ולמחוק את מה שכאן.'}</p></div></div>`;
   copies(t);
   const name = s.name.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'נוגע בפרשה';
-  const [video, cover] = await Promise.all(['video', 'cover'].map(async k => fetch(await bring(`/out/${pid}/${k}?r=${r}`)).then(q => q.blob())));
+  const [video, cover] = await Promise.all(['video', 'cover'].map(k => ask('api', { path: `/out/${pid}/${k}?r=${r}` }).then(q => q.blob ?? Promise.reject(new Error(k)))));          // the file on the disk itself, and not a copy in memory
   if (S.screen !== 'done' || S.pid !== pid) return;
   const film = new File([video], name + '.mp4', { type: 'video/mp4' }), share = $('#d-share');
   for (const [id, b, end] of [['#d-save', film, '.mp4'], ['#d-cover', cover, '.jpg']]) Object.assign($(id), { href: URL.createObjectURL(b), download: name + end });

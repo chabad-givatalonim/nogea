@@ -34,7 +34,7 @@ class Reader {
 export class Player {
   /** redraw(): something that was missing arrived. get: {clips(), shot(key), file(path), anim()} */
   constructor(canvas, get, redraw) {
-    Object.assign(this, { canvas, get, redraw, ctx: canvas.getContext('2d', { alpha: false }), shots: new Map(), media: new Map(), talk: null, next: null, extra: null, clips: null, logo: null, over: false, S: null, t: 0 });
+    Object.assign(this, { canvas, get, redraw, ctx: canvas.getContext('2d', { alpha: false }), shots: new Map(), media: new Map(), talk: null, next: null, extra: null, clips: null, logo: null, over: false, tried: 0, S: null, t: 0 });
     this.start().catch(e => console.warn('preview:', String(e?.stack ?? e)));
   }
   async start() {
@@ -47,6 +47,7 @@ export class Player {
     this.over = true;
     for (const r of [this.talk, this.next, this.extra]) r?.close();
     this.clips?.forEach(c => c.input.dispose());
+    this.logo?.close();
     for (const m of this.media.values()) { m?.clip?.input.dispose(); m?.pic?.close(); }
     for (const s of this.shots.values()) s.pic.close();
   }
@@ -54,6 +55,7 @@ export class Player {
   /** Back from another app: a phone may have taken the decoders away meanwhile */
   again() {
     for (const k of ['talk', 'next', 'extra']) { this[k]?.close(); this[k] = null; }
+    this.tried = this.logo?.n ?? 0;
     this.redraw();
   }
 
@@ -72,21 +74,27 @@ export class Player {
         if (shots.size > 160) { const used = new Set([...this.S.layers.map(l => l.img), this.S.anim?.disc]); for (const [k, s] of shots) if (!used.has(k)) { s.pic.close(); shots.delete(k); } }
         if (layersAt(this.S, this.t).some(l => l.img === key) || key === this.S.anim?.disc) this.redraw();
       }
-      if (this.S.anim && !this.logo && !this.over) await this.moving();
+      const A = this.S.anim, n = A && Math.min(230, Math.ceil((A.box[2] - A.box[0]) * this.canvas.width / W));
+      if (A && n > this.tried && !this.over) { this.tried = n; this.moving(n).catch(e => console.warn('preview:', String(e?.stack ?? e))); }          // it takes a while, and a caption that was just corrected does not wait for it
     } catch (e) { console.warn('preview:', String(e?.stack ?? e)); }
     this.filling = false;
   }
-  /** The moving logo is short and small, so all its frames are kept ready */
-  async moving() {
-    const c = await open(await this.get.anim()), frames = [], n = Math.ceil(this.S.anim.box[2] - this.S.anim.box[0]), side = Math.min(c.w, c.h), one = new OffscreenCanvas(n, n), x = one.getContext('2d', { alpha: false });
+  /** The moving logo is short and small, so all its frames are kept ready: side by side on one sheet, n points each, as large as they are seen here */
+  async moving(n) {
+    const c = await open(await this.get.anim()), side = Math.min(c.w, c.h), many = Math.round((c.end - c.t0) * FPS) + 1, row = Math.floor(4000 / n), frames = [];
+    const sheet = new OffscreenCanvas(n * row, n * Math.ceil(many / row)), x = sheet.getContext('2d', { alpha: false });
     x.imageSmoothingQuality = 'high';
     for await (const s of new MB.VideoSampleSink(c.track).samples()) {
-      s.draw(x, (c.w - side) / 2, (c.h - side) / 2, side, side, 0, 0, n, n);
-      frames[Math.max(0, Math.round((s.timestamp - c.t0) * FPS))] = one.transferToImageBitmap();
+      const k = Math.min(many - 1, Math.max(0, Math.round((s.timestamp - c.t0) * FPS))), ox = k % row * n, oy = Math.floor(k / row) * n;
+      s.draw(x, (c.w - side) / 2, (c.h - side) / 2, side, side, ox, oy, n, n);
+      frames[k] = { displayWidth: n, displayHeight: n, draw: (to, sx, sy, ...more) => to.drawImage(sheet, ox + sx, oy + sy, ...more) };
       s.close();
     }
     c.input.dispose();
-    this.logo = frames;
+    const close = () => { sheet.width = sheet.height = 0; };
+    if (this.over || this.tried !== n) return close();                         // meanwhile a larger one was asked for
+    this.logo?.close();
+    this.logo = { n, frames, close };
     this.redraw();
   }
   file(b) {
@@ -127,7 +135,7 @@ export class Player {
       const [c, h] = clipOf(this.clips, S.segs[k + 1][0]);
       if (this.next?.clip !== c || this.next.from !== middle(h)) { this.next?.close(); this.next = new Reader(c, middle(h), middle(h + S.segs[k + 1][1] - S.segs[k + 1][0]), () => {}); }
     }
-    if (S.anim && this.logo) see.logo = logoTimes(S.anim, at).map(s => this.logo[Math.min(this.logo.length - 1, Math.floor(s * FPS))] ?? this.logo.findLast(Boolean));
+    if (S.anim && this.logo) see.logo = logoTimes(S.anim, at).map(s => { const { frames } = this.logo; return frames[Math.min(frames.length - 1, Math.floor(s * FPS))] ?? frames.findLast(Boolean); });
     if (!see.base && !see.roll) return false;
     const c = this.ctx, w = this.canvas.width / W;
     c.setTransform(w, 0, 0, w, 0, 0);

@@ -123,6 +123,36 @@ const CASES = {
     await shot('apps');
     report('and back again, also from a chip that went silent: the video is ready', await page.evaluate(() => S.state.projects[0].status) === 'done', await text(page));
   },
+  async back(b, shot) {                                                        // the back button of a phone, and Safari's fields that do not grow by themselves
+    const { page } = b;
+    await page.addInitScript(() => { const real = CSS.supports.bind(CSS); CSS.supports = (...a) => !/field-sizing/.test(a[0]) && real(...a); });
+    await b.context.route('**/source/web/app.css', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()).replaceAll('field-sizing: content;', '') }); });
+    await page.goto(b.url + '');
+    await home(page);
+    await choose(page, clip);
+    await page.waitForFunction(() => S.screen === 'edit' && S.pv, null, { timeout: 90000 });
+    await page.waitForTimeout(1700);
+    await page.locator('[data-tab=cov]').click();
+    await page.waitForTimeout(400);
+    await shot('grown');
+    const small = await page.evaluate(() => [...document.querySelectorAll('.txts textarea')].filter(t => t.scrollHeight > t.clientHeight + 1).length);
+    report('fields that grow with their text', !small && await page.evaluate(() => Math.max(...[...document.querySelectorAll('.txts textarea')].map(t => t.offsetHeight))) > 80);
+    const now = () => page.evaluate(() => [S.screen, !document.querySelector('#modal').hidden, !!document.querySelector('.edit.large')].join()), back = async () => { await page.goBack(); await page.waitForTimeout(500); return now(); };
+    await page.locator('#large').click();
+    await page.locator('#top [data-do=approve]').click();
+    await page.waitForTimeout(300);
+    const list = [await now(), await back(), await back(), await back()];
+    report('back: the window, the large picture, the list', list.join(' ') === 'edit,true,true edit,false,true edit,false,false home,false,false', list.join(' '));
+    await page.locator('.vid [data-do=open]').first().click();
+    await page.waitForFunction(() => S.screen === 'edit', null, { timeout: 15000 });
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.screen === 'edit', null, { timeout: 60000 });
+    report('and after the page was opened again', await back() === 'home,false,false');
+    await page.goBack();
+    await page.waitForTimeout(500);
+    report('from the list it leaves the site', !page.url().startsWith(b.url), page.url());
+  },
   async two(b) {                                                               // a new iPhone writes the sound twice, once in a way that others cannot read
     const { page } = b;
     await page.goto(b.url + '');

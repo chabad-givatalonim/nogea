@@ -27,7 +27,7 @@ const load = async (what, how) => {
   const url = String(what?.url ?? what), keep = KEEP.test(url) && await self.caches?.open(LIB).catch(() => null);
   const had = keep && await keep.match(url).catch(() => null);
   if (had) return had;
-  const r = await web(what, how);
+  const r = await web(what, keep ? { ...how, cache: 'no-store' } : how);          // what is kept here has no need of a second copy, and may not be an old one
   if (!r.ok || !r.body || !url.startsWith(HERE)) return r;
   const parts = [], read = r.body.getReader(), headers = { 'content-type': r.headers.get('content-type') ?? '' };
   for (let p; !(p = await read.read()).done;) { parts.push(p.value); got += p.value.length; tell('load', got); }
@@ -157,7 +157,10 @@ const BRING = {
     disk.hold.add(big);
     try {
       await record(S, { clips, media, logo, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => { move(); site.far(x); }, stopped: () => mine !== latest || !site.going() });
-    } catch (e) { await to.drop(); throw e; } finally { close([...clips, ...Object.values(media).map(m => m.clip).filter(Boolean), ...(logo ? [logo] : [])]); }
+    } catch (e) { await to.drop(); throw e; } finally {
+      close([...clips, ...Object.values(media).map(m => m.clip).filter(Boolean), ...(logo ? [logo] : [])]);
+      for (const { pic } of [...shots.values(), ...Object.values(media)]) pic?.close();
+    }
     const file = await to.done();
     made.set(key, file instanceof File ? Object.assign(file, { big }) : file);
   },

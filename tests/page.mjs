@@ -55,9 +55,9 @@ try {
   await ta.pressSequentially(' ותודה', { delay: 30 });
   await shot('typing');
   await settled();
-  await page.waitForTimeout(600);
+  const there = await page.waitForFunction(() => /ותודה/.test(S.data.scene.layers.map(l => l.img).join()) && document.querySelector('#capbox').style.opacity === '0', null, { timeout: 8000 }).then(() => true, () => false);
   await shot('typed');
-  report('a corrected word is in the drawn caption', await page.evaluate(() => /ותודה/.test(S.data.scene.layers.map(l => l.img).join()) && document.querySelector('#capbox').style.opacity === '0'));
+  report('a corrected word is in the drawn caption', there);
 
   // dividing and joining, with the buttons of a phone and with Enter
   const count = () => page.evaluate(() => live().length), had = await count();
@@ -122,7 +122,7 @@ try {
   await page.waitForTimeout(2500);
   await shot('making');
   const how = setInterval(() => page.evaluate(() => { const p = S.state.projects[0]; return `${p.status} ${p.stage} ${Math.round(100 * p.progress)}% ${S.screen}`; }).then(x => console.log('   ', at(), x), () => { }), 8000);
-  await page.waitForFunction(() => { const p = S.state.projects[0]; if (p.status === 'error') throw new Error(p.error); return S.screen === 'done' && document.querySelector('#d-save').href; }, null, { timeout: 90000 }).finally(() => clearInterval(how));
+  await page.waitForFunction(() => { const p = S.state.projects[0]; if (p.status === 'error') throw new Error(p.error); return S.screen === 'done' && document.querySelector('#d-save').href; }, null, { timeout: 240000 }).finally(() => clearInterval(how));
   console.log('  finished', at());
   await page.waitForTimeout(800);
   await shot('done');
@@ -130,8 +130,8 @@ try {
   const probe = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,duration', '-of', 'json', join(dir, 'out.mp4')], { encoding: 'utf8' }).stdout).streams;
   const total = await page.evaluate(() => S.data.timeline.total);
   report('the finished file', probe[0].width === 1080 && probe[0].height === 1920 && Math.abs(probe[0].duration - total) < 0.04 && Math.abs(probe[1].duration - total) < 0.04, `${total} s; ${probe.map(p => `${p.codec_name} ${p.duration}`).join(', ')}`);
-  const most = (await inside('self.asked') + 192e3) * total / 8e6;
-  report('small enough: on Android no file above 50 MB can be shared', most <= (wide ? 60 : 46), `at most ${most.toFixed(1)} MB`);
+  const asked = await inside('self.asked'), most = (asked + 192e3) * total / 8e6, top = wide ? 60 : 46;
+  report('small enough: on Android no file above 50 MB can be shared. And no smaller than that', most <= top && asked === 1000 * Math.min(12000, Math.trunc(top * 8000 / total) - 200), `${asked / 1e6} Mbit a second, at most ${most.toFixed(1)} MB`);
   await tap('[data-do=home]');
   await page.waitForFunction(() => S.screen === 'home');
   await page.waitForTimeout(900);

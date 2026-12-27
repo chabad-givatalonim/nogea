@@ -77,7 +77,8 @@ export const ask = connect(worker, (what, v) => hear[what]?.(v));
 document.addEventListener('visibilitychange', () => ask('away', { off: document.hidden }));
 let begin, broken;
 export const started = new Promise((ok, no) => { begin = ok; broken = no; });
-started.catch(() => { });
+const lamp = navigator.wakeLock?.request('screen').catch(() => null);         // the first visit takes a minute or two, and a phone that goes dark stops it. Afterwards screen.js decides
+started.catch(() => { }).finally(() => lamp?.then(l => l?.release()));
 
 const bar = share => { const b = $('#load .bar i'); if (b) b.style.width = Math.round(100 * share) + '%'; };
 function sorry(title, text, again) {

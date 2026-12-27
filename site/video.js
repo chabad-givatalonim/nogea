@@ -233,12 +233,16 @@ export class Colors {
     this.free.push(b);
     return new VideoFrame(this.data, { format: 'NV12', codedWidth: W, codedHeight: H, timestamp: Math.round(timestamp * 1e6), duration: Math.round(1e6 / FPS), colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } });
   }
+  /** Gives the memory back now, and not whenever the browser gets to it */
+  close() { this.line.length = 0; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 
 /** The one that record() uses. Each browser and each chip has its own ways, so four colours are tried first, and if they do not come out right it is left to the browser */
 export async function colorsOf(ctx) {
+  let colors;
   try {
-    const curve = await greys().catch(e => void console.warn('greys:', String(e))), colors = new Colors(ctx.canvas, curve), list = [[200, 40, 60], [30, 150, 90], [255, 255, 255], [24, 24, 24]];
+    const curve = await greys().catch(e => void console.warn('greys:', String(e))), list = [[200, 40, 60], [30, 150, 90], [255, 255, 255], [24, 24, 24]];
+    colors = new Colors(ctx.canvas, curve);
     list.forEach((c, i) => { ctx.fillStyle = `rgb(${c})`; ctx.fillRect(0, i * H / 4, W, H / 4); });
     colors.push(0);
     colors.pop().close();
@@ -247,7 +251,7 @@ export async function colorsOf(ctx) {
       if ([[row * W + W / 2, 16 + 219 * y / 255], [pair, 128 + 224 * (b - y) / 1.8556 / 255], [pair + 1, 128 + 224 * (r - y) / 1.5748 / 255]].some(([at, want]) => Math.abs(colors.data[at] - want) > 3)) throw new Error('graphics: other colours');
     }
     return colors;
-  } catch (e) { console.warn(String(e)); return null; }
+  } catch (e) { console.warn(String(e)); colors?.close(); return null; }
 }
 
 /** Writes the reel: S the scene, clips the talk, media {file: load()}, image(key), sound the AAC track (bytes of an m4a) */
@@ -301,6 +305,7 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
     throw e;
   } finally {
     await Promise.all([talk?.feed, ...(extra?.feeds ?? []), ...(rows ?? [])].map(f => f?.close()));
+    colors?.close();
   }
   tick(1);
 }
