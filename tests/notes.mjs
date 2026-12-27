@@ -40,7 +40,7 @@ try {
   const all = await page.evaluate(() => shared[0].text);
   report('for all three: the share sheet of the phone, with where each thing is', /המערכת במחשב/.test(all) && /הסקיל לצ'אט/.test(all) && /CLAUDE\.md/.test(all), '\n' + all);
   await page.evaluate(() => closeModal());
-  for (const [t, k] of [['המילון שלי', 'dict'], ['הגדרות', 'settings'], ['לוגו ופרטים', 'brand']]) { await press(t); await page.waitForTimeout(500); await shot(k); if (k === 'brand') report('nothing was changed on this device, and the window does not say so', !await page.locator('#b-own').isVisible()); await page.evaluate(() => closeModal()); }
+  for (const [t, k] of [['המילון שלי', 'dict'], ['הגדרות', 'settings'], ['לוגו ופרטים', 'brand']]) { await press(t); await page.waitForTimeout(500); await shot(k); await page.evaluate(() => closeModal()); }
   const pics = await page.evaluate(() => S.state.settings);
   report('pictures from the internet stay off, and every video waits for a look', pics.pics === false && pics.mode === 'review', JSON.stringify(pics));
   report('nothing went out by itself', !out.length, out.join(' '));

@@ -34,7 +34,7 @@ report('ffmpeg is calm in Safari', !long.length, `${long.length} functions of 30
 
 // 4. Nothing private and nothing foreign: no address of another site in what the page loads
 const ours = [...walk('site').filter(f => /\.(js|css|py)$/.test(f)), 'index.html'], foreign = ours.flatMap(f => [...read(f).matchAll(/https?:\/\/(?!localhost|www\.w3\.org)[^\s'"`)<>]+/g)].map(m => `${f}: ${m[0]}`));
-report('addresses of other sites in the site itself: only GitHub, and only in the management window', foreign.every(x => /^site\/manage\.js: https:\/\/(api\.)?github\.com\//.test(x)), foreign.join(' | ') || 'none');
+report('no address of another site in the site itself', !foreign.length, foreign.join(' | ') || 'none');
 
 // 5. The page of credits: every file that it leads to is here
 const credits = read('credits/index.html'), links = [...credits.matchAll(/(?:href|url\()="?([^"):#]+)"/g)].map(m => m[1]).filter(h => !/^https?/.test(h)), lost = links.filter(h => !existsSync(join(ROOT, 'credits', h)));
