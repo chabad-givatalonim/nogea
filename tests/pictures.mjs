@@ -1,6 +1,6 @@
 // Pictures that the site puts in by itself: from its own shelf at once, and new ones from the free services. The services here are made up, so that the test is the same
 // every time and nobody's quota is used. What is sent to them is checked: the description of a picture, and nothing else.
-//   node tests/pictures.mjs <folder for results> <clip> <picture>
+//   node tests/pictures.mjs <folder for results> <clip> <picture>          SHELF=real: the pictures that are really on the shelf, as a person sees them
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1), out = [
 page.on('pageerror', e => bad.push(String(e)));
 
 // ---------- the made-up services ----------
-const how = { quick: 'ready', crowd: 'ready', looks: 0 };
+const real = process.env.SHELF === 'real', how = { quick: 'ready', crowd: 'ready', looks: 0, off: real };
 const give = (r, body, contentType = 'application/json') => r.fulfill({ status: 200, contentType, headers: { 'access-control-allow-origin': '*' }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
 await context.route(u => !u.href.startsWith(b.url) && /^https?:/.test(u.protocol), async r => {
   const q = r.request(), u = new URL(q.url()), sent = q.postData() ?? '', path = u.pathname;
@@ -40,7 +40,7 @@ await context.route(u => !u.href.startsWith(b.url) && /^https?:/.test(u.protocol
 });
 // The shelf: two pictures for each idea of the engine
 const ideas = JSON.parse(spawnSync('python3', ['-B', '-c', 'import sys, json; sys.path.insert(0, sys.argv[1]); import knowledge, scenes; print(json.dumps([k for k in [*knowledge.BY_ID, *scenes.BY_ID] if k != "rebbe"]))', join(ROOT, 'source/engine')], { encoding: 'utf8', env: { ...process.env, NOGEA_DATA: join(dir, 'x'), NOGEA_SHARED: join(dir, 'x'), NOGEA_RAW: join(dir, 'x'), NOGEA_OUT: join(dir, 'x'), NOGEA_MUSIC: join(dir, 'x'), NOGEA_LIGHT: '1' } }).stdout);
-await context.route('**/shelf/**', r => { const f = new URL(r.request().url()).pathname; return f.endsWith('.json') ? give(r, Object.fromEntries(ideas.map(k => [k, [`${k}-1.jpg`, `${k}-2.jpg`]]))) : give(r, f.includes('/small/') ? PICS.small : f.endsWith('-1.jpg') ? PICS.shelf : PICS.other, 'image/jpeg'); });
+if (!real) await context.route('**/shelf/**', r => { const f = new URL(r.request().url()).pathname; return f.endsWith('.json') ? give(r, Object.fromEntries(ideas.map(k => [k, [`${k}-1.jpg`, `${k}-2.jpg`]]))) : give(r, f.includes('/small/') ? PICS.small : f.endsWith('-1.jpg') ? PICS.shelf : PICS.other, 'image/jpeg'); });
 await context.route('**/source/engine/pictures.py', async r => { const q = await r.fetch(), t = await q.text(), quick = t.replace('next=time.time() + 45, eta', 'next=time.time() + 1, eta').replace('min(90, max(15, left / 3))', '1'); if (quick.length === t.length) throw new Error('pictures.py changed'); await r.fulfill({ response: q, body: quick }); });
 
 let n = 0;
@@ -59,6 +59,26 @@ try {
   console.log('  ready for review', at());
   await tap('[data-tab=pic]');
   await shot('first');
+  if (real) {          // the shelf as it is, and services that nobody answers at: what is ready comes in, and the video is made with it
+    await page.evaluate(() => { const L = live(), say = ['זה היה בבית המקדש', 'ומשה עומד מול הסנה הבוער', 'והתפילין על היד שלך']; say.forEach((text, i) => push({ op: 'text', id: L[2 + 3 * i].id, text })); });
+    await wait(() => !Q.list.length && !Q.busy && ['temple', 'bush', 'tefillin'].every(k => S.data.doc.broll.some(m => m.kid === k)));
+    const has = JSON.parse(readFileSync(join(ROOT, 'shelf/shelf.json'), 'utf8')), all = await page.evaluate(() => S.data.doc.broll.map(m => ({ id: m.id, kid: m.kid }))), due = all.filter(m => has[m.kid]);
+    await wait(ids => ids.every(id => S.data.doc.broll.find(m => m.id === id).file), due.map(m => m.id));
+    const got = await Promise.all(due.map(async m => ({ ...m, ...await state(m.id) })));
+    report('what is on the shelf is in the video at once', due.length && got.every(m => m.ai === 1 && m.w === 864 && m.h === 1536 && has[m.kid].some(f => m.lib === 'site.' + f)), `${all.map(m => m.kid + (has[m.kid] ? '' : ' (not on the shelf yet)')).join(', ')}, ${((Date.now() - ready) / 1000).toFixed(1)} s after the review opened`);
+    for (const m of due) { await page.evaluate(id => seeMoment(id), m.id); await page.waitForTimeout(1200); await shot('real-' + m.kid); await page.locator(`.mom[data-id="${m.id}"] [data-m=good]`).click({ timeout: 1500 }).catch(() => { }); }
+    await tap('#top [data-do=approve]');
+    await page.waitForSelector('#modal #yes');
+    await shot('approve');
+    await tap('#yes');
+    await wait(() => S.screen === 'done' || S.state.projects[0].status === 'error', null, 240000);
+    await shot('done');
+    const [film] = await Promise.all([page.waitForEvent('download'), tap('#d-save')]);
+    await film.saveAs(join(dir, 'real.mp4'));
+    const end = await page.evaluate(() => ({ status: S.state.projects[0].status, shown: S.data.scene.broll.length }));
+    report('and in the finished one', end.status === 'done' && end.shown === due.length, JSON.stringify(end));
+    throw null;
+  }
   await wait(() => S.data.doc.broll.length && S.data.doc.broll.every(m => m.file || m.real));
   const M = await page.evaluate(() => S.data.timeline.broll.map(b => b.id)), first = await state(M[0]);
   await shot('shelf');
@@ -158,7 +178,7 @@ try {
   await page.waitForTimeout(400);
   await shot('settings');
   report('it can be turned off, and says what goes out', await page.locator('#s-pics').isVisible() && await page.locator('#s-pics').isChecked() && /רק התיאור של התמונה/.test(await page.locator('#modal').innerText()) && !await page.locator('#acc').isVisible());
-} catch (e) { await shot('stopped').catch(() => { }); report('the path', false, String(e?.message ?? e).slice(0, 700)); } finally {
+} catch (e) { if (e) { await shot('stopped').catch(() => { }); report('the path', false, String(e.message ?? e).slice(0, 700)); } } finally {
   report('no errors', !bad.length, bad.slice(0, 5).join(' | '));
   await b.close();
 }

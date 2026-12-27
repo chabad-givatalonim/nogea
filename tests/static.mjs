@@ -39,3 +39,8 @@ report('no address of another site in the site itself', !foreign.length, foreign
 // 5. The page of credits: every file that it leads to is here
 const credits = read('credits/index.html'), links = [...credits.matchAll(/(?:href|url\()="?([^"):#]+)"/g)].map(m => m[1]).filter(h => !/^https?/.test(h)), lost = links.filter(h => !existsSync(join(ROOT, 'credits', h)));
 report('the page of credits', links.length > 9 && !lost.length, lost.join(' | ') || `${links.length} files`);
+
+// 6. The shelf of ready pictures (tools/shelf.py): every picture of the list is here with its small copy, and nothing else lies there
+const list = JSON.parse(read('shelf/shelf.json')), ready = Object.entries(list).filter(([k]) => k !== 'gone').flatMap(([, f]) => f), lies = walk('shelf').filter(f => !f.endsWith('shelf.json'));
+const should = ready.flatMap(f => ['shelf/' + f, 'shelf/small/' + f]), odd = [...should.filter(f => !lies.includes(f)), ...lies.filter(f => !should.includes(f)), ...lies.filter(f => statSync(join(ROOT, f)).size > (f.includes('/small/') ? 4e4 : 9e5))];
+report('the shelf of ready pictures', !odd.length, odd.join(' | ') || `${ready.length} pictures for ${Object.keys(list).filter(k => k !== 'gone').length} ideas, ${(lies.reduce((a, f) => a + statSync(join(ROOT, f)).size, 0) / 1e6).toFixed(1)} MB`);

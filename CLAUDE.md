@@ -122,6 +122,15 @@ The computer program also has a grammar model that helps to divide captions. It 
 
 `source/web/app.js` already has all of it: the list of captions with editing in place, Enter to split, Backspace at the start to join, a tap on a doubtful word for its alternatives, tap to highlight, remove and bring back a line, what was cut and why, the moments with their descriptions, melody, cover, texts with a copy button, "לוגו ופרטים", "הערות לשיפור", and undo. The work is to make it comfortable on a phone.
 
+## The shelf of ready pictures
+
+`shelf/` holds pictures that were made ahead, for the ideas that the engine offers by itself (`scenes.py` and `knowledge.py`). They come into a video at once and send nothing out. The free services paint only what is not here.
+
+- `shelf/shelf.json` is the list, `shelf/small/` holds small copies for the screen. `python3 tools/shelf.py` says what is missing, `add` and `out` change it. A number is never used twice, because a phone may still hold the old picture under that name.
+- **Whoever adds a picture looks at it first**, against the rules above: the form of holy things, head coverings, ordinary modest people, whole hands and faces, no writing that a reader would take for real letters, no crosses or statues.
+- Several pictures for one idea are welcome: "תמונה אחרת" goes through them, and one that was in a video lately is not taken again by itself for a month.
+- The first ones were painted here on 27 December 2026 with an open model (FLUX.2 [klein] 4B, Apache 2.0). What has an exact form, such as the Temple, the Tabernacle and the Menorah, was first built by its measures in Blender and painted over that. The site needs neither of them.
+
 ## Notes for improvement
 
 `notes.py` keeps them and writes the message, `notesBox()` in `web/app.js` shows them. On the site they stay in that browser. "לשלוח לשיפור" opens the share sheet on a phone, and copies the message on a computer, for the owner to paste into a conversation with Claude. Nothing is sent by itself, and no note is ever committed here.

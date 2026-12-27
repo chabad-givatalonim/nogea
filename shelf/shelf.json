@@ -1,1 +1,25 @@
-{}
+{
+  "temple": ["temple-1.jpg"],
+  "tabernacle": ["tabernacle-1.jpg"],
+  "menorah": ["menorah-1.jpg"],
+  "ark": ["ark-1.jpg"],
+  "tablets": ["tablets-1.jpg"],
+  "altar": ["altar-1.jpg"],
+  "kohen": ["kohen-1.jpg"],
+  "kotel": ["kotel-1.jpg"],
+  "jerusalem": ["jerusalem-1.jpg"],
+  "bush": ["bush-1.jpg"],
+  "moses": ["moses-1.jpg"],
+  "midwives": ["midwives-1.jpg"],
+  "batya": ["batya-1.jpg"],
+  "incense": ["incense-1.jpg"],
+  "camp": ["camp-1.jpg"],
+  "chanukah": ["chanukah-1.jpg"],
+  "species": ["species-1.jpg"],
+  "tefillin": ["tefillin-1.jpg"],
+  "struggle": ["struggle-1.jpg"],
+  "pulled": ["pulled-1.jpg"],
+  "tempt": ["tempt-1.jpg"],
+  "tired": ["tired-1.jpg"],
+  "stuck": ["stuck-1.jpg"]
+}
