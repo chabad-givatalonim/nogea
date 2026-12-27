@@ -102,10 +102,11 @@ const FORGETS = /iPhone|iPad|Macintosh.*Version\//.test(navigator.userAgent) ? '
 
 // ---------- the work goes on only while the page is open and the screen is on ----------
 let lock = null;
-async function awake() {
+function awake() {
   const busy = coming || S.state?.projects.some(p => /^(working|rendering|queued)$/.test(p.status));
-  if (!busy) { lock?.release().catch(() => { }); lock = null; } else if (!lock && !document.hidden) {
-    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { /* an old phone, or a battery that is almost empty */ }
+  if (!busy) { lock?.then(l => l.release()).catch(() => { }); lock = null; } else if (!lock && !document.hidden) {
+    const mine = lock = navigator.wakeLock?.request('screen') ?? null, gone = () => { if (lock === mine) lock = null; };
+    mine?.then(l => l.addEventListener('release', gone), gone);                // no: an old phone, or a battery that is almost empty
   }
 }
 setInterval(() => { awake(); enter(); }, 1500);
@@ -200,15 +201,15 @@ loadPreview = () => {
   w.hidden = !!S.pv;
   if (!S.pv) w.textContent = live().length ? 'מכין תצוגה…' : 'כל הכתוביות הוצאו';
 };
+let silent = 0;                                                                // how many times in a row the sound did not load
 /** Another sound under the same place in the talk */
-let silent = 0;                                                // how many times in a row it did not load
 async function swap(key, T, scene, bed) {
   const url = URL.createObjectURL(await ask('sound', { id: S.pid, file: T.preview, bed: bed?.file, gain: bed?.gain }));
   if (S.sound !== key || S.screen !== 'edit') return URL.revokeObjectURL(url);
   const was = S.pv, at = V.currentTime, off = was ? at - (was.cap[S.capId] || [at])[0] : 0, playing = was && !V.paused, c = was && T.cap[S.capId], old = V.src;
   S.pv = T; S.pvScene = scene;
   V.src = url;
-  V.onerror = () => { if (S.sound === key && silent++ < 4) { S.sound = ''; setTimeout(loadPreview, 300 * silent); } };
+  V.onerror = () => { if (S.sound === key && silent++ < 4) { S.sound = ''; setTimeout(() => S.screen === 'edit' && loadPreview(), 300 * silent); } };
   V.oncanplay = () => { silent = 0; };
   if (old) URL.revokeObjectURL(old);
   V.currentTime = clamp(c ? c[0] + Math.max(0, off) : at, 0, T.total);
