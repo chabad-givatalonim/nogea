@@ -28,7 +28,7 @@ In this order, each with a small script that prints the result and the time it t
 
 If one of them fails, solve that one part in another way and keep the rest.
 
-Then the main path: choose a clip, wait, review, download or share. After it, "ניהול". **Keep the placeholder page online until the whole path works.**
+Then the main path: choose a clip, wait, review, download or share. **Keep the placeholder page online until the whole path works.**
 
 ### What will not work in Pyodide as written
 
@@ -79,13 +79,13 @@ A newer `source.zip` in the repository means that the engine changed: unpack it 
 - Up to five minutes of review for a video.
 - It works from several devices, without Claude and without the owner's computer. It is a separate system from the program on that computer. Moving the learned words and the brand details between the two is optional, by a small file, and only if the owner wants it.
 - Keep the last 10 videos on the device. Texts and corrections are tiny, so keep all of them. Never delete an unfinished video without asking.
-- A management screen, "ניהול", for the owner, while Claude can also keep improving the site through this repository.
+- **Every device stands by itself** (the owner's decision, 27 December 2026): the logo, the details and the learned words that a person sets on a device hold on that device only, each as they like. Claude keeps improving the site through this repository.
 - A place for notes, "הערות לשיפור": the owner writes a note whenever something comes to mind and chooses where the fix belongs: the site, the chat skill, the computer program, or several of them. When it is needed, all the waiting notes go out together as one message. See below.
 
 ## Hard limits
 
 - No paid service and no API that can start to cost money.
-- Clips, sound and transcripts never leave the device. No analytics, and no request to any other site while editing: code, fonts, model and logos are all served from here. The only exception is the management screen, which talks to `api.github.com`.
+- Clips, sound and transcripts never leave the device. No analytics, and no request to any other site while editing: code, fonts, model and logos are all served from here.
 - This repository is public. Never commit clips, recordings, personal names, email addresses, notes or anyone's learned words.
 - The melodies the owner uses are recordings by artists, so none are bundled.
 - Picture descriptions never ask for the Rebbe or any real person.
@@ -128,13 +128,11 @@ The computer program also has a grammar model that helps to divide captions. It 
 
 A message with such notes may arrive in a session that works on this repository. Handle here only the notes marked "האתר". Notes for "המערכת במחשב" and "הסקיל לצ'אט" belong to files on the owner's computer: leave them, and say so.
 
-## Management
+## Settings
 
-- `settings.json` and the logo files in this repository are the general settings for every device: colours, corner, head coverings in pictures (`hats`), hashtags, closing line, shared corrections of words, logos. Defaults and checks are in `brand.py`. The site reads them at start.
-- "ניהול" asks once for a personal GitHub key, which stays only in that browser. "שמירה לכולם" commits through the GitHub REST API. The list of commits gives "חזרה לגרסה קודמת".
-- Link that opens the key form already filled: `https://github.com/settings/personal-access-tokens/new?name=nogea&description=...&target_name=<owner>&expires_in=none&contents=write`. The choice of the repository cannot be filled in advance, so explain that one step with a picture.
-- Claude never asks for the key and never handles it.
-- An edit made in the editor for one video never changes the general settings.
+- "לוגו ופרטים", "המילון שלי" and "הגדרות" are kept in the browser of each device, next to its videos, and no other device sees them. What every device starts with is `brand.DEFAULT` and the logos in `source/assets/logos`.
+- There was a window "ניהול" that saved settings for all the devices together through GitHub, with a personal key. The owner does not want one device to change another, so it was taken out. Do not bring it back.
+- An edit made in the editor for one video never changes these settings.
 
 ## Tests
 
