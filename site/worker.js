@@ -72,9 +72,14 @@ async function startFFmpeg() {
   return c;
 }
 
+// ffmpeg takes more than 100 MB, and is let go of while the heaviest work is done: listening, and writing the video. another(): a new one, when Python asks for it
+let next = null;
+const another = () => next ??= startFFmpeg().then(c => { core = c; }).finally(() => { next = null; });
+const lighter = async () => { if (await self.caches?.match(HERE + 'lib/ffmpeg/ffmpeg-core.wasm.gz').catch(() => null)) core = null; };          // not where it would have to be downloaded again
+
 // One command. Paths are those of Python's files: what stands after -i goes in, any other path comes out, and "-" is the bytes that are given back
 function ffmpeg(list) {
-  if (!core) return null;
+  if (!core) return undefined;                               // None for Python. null would be something else there
   const args = list.toJs(), F = core.FS, P = py.FS, log = [], into = [], out = [];
   let pipe = null;
   for (let i = 0; i < args.length; i++) {
@@ -130,7 +135,7 @@ const close = clips => clips.forEach(c => c.input.dispose());
 
 const BRING = {
   async save() {},                                           // python() has just done it
-  async ffmpeg() { core = await startFFmpeg(); },
+  ffmpeg: () => another(),
   async clip({ path }) {
     const [c] = await clipsOf([{ file: path, cx: 0.5 }]), n = Math.round((c.end - c.t0) * 30);
     close([c]);
@@ -145,11 +150,14 @@ const BRING = {
     for (const f of ['voice16.f32', 'islands.json', 'env.npy']) files[f] = FS.readFile(`${work}/${f}`);
     FS.unlink(`${work}/voice16.f32`);
     if (FS.analyzePath(words).exists) files[words] = FS.readFile(words);
+    await lighter();
     const r = await (await ears()).ask('listen', { files });
     for (const [f, data] of Object.entries(r)) put(FS, `${work}/${f}`, data);
     hush();
+    if (!core) another().catch(() => {});                      // it will be needed soon
   },
   async record({ key, S, clips: list, sound, kbps }) {
+    await lighter();
     const mine = ++latest, aac = py.FS.readFile(sound), { load, open, output, record } = await V(), clips = await clipsOf(list), media = {}, shots = new Map();
     for (const b of S.broll) media[b.file] ??= await load(blobAt(b.file), b.kind);
     for (const k of [...S.layers.map(l => l.img), S.anim?.disc]) if (k && !shots.has(k)) shots.set(k, await picture(k));

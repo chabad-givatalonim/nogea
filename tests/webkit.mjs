@@ -127,7 +127,15 @@ const on = '--features=+AccessHandle,+FileSystem,+StorageAPI,+StorageAPIEstimate
 const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const b = spawn('dbus-run-session', ['--', BROWSER, on, '--autoplay-policy=allow', '--user-agent=' + phone, ...(how === 'private' ? ['--private'] : []), '--full-screen', `http://127.0.0.1:${server.address().port}/__phone`], { env, stdio: process.env.LOUD ? 'inherit' : 'ignore', detached: true });
 b.on('exit', c => { console.log('  the browser closed', c); end(); });
+// The memory of the page: an iPhone closes a page that takes too much. The compiler of WebKit once took 2.5 GB here (tools/calm_ffmpeg.py)
+let most = 0;
+const scales = setInterval(() => {
+  const all = new Map(spawnSync('ps', ['-eo', 'pid=,ppid=,rss=,args='], { encoding: 'utf8' }).stdout.trim().split('\n').map(l => { const [, p, up, kb, what] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l); return [+p, { up: +up, kb: +kb, what }]; }));
+  for (const [p, q] of all) if (/WebKitWebProcess/.test(q.what)) for (let k = p; k > 1; k = all.get(k)?.up) if (k === b.pid) { most = Math.max(most, q.kb / 1024); break; }
+}, 1000);
 await Promise.race([over, new Promise(ok => setTimeout(ok, 900000))]);
+clearInterval(scales);
+report('the memory of the page', most > 100 && most < 1500, `at most ${Math.round(most)} MB, with the libraries of the browser and with a decoder and an encoder that a phone has as chips`);
 b.removeAllListeners('exit');
 try { process.kill(-b.pid); } catch { /* already gone */ }
 x.kill();
