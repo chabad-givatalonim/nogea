@@ -1,5 +1,6 @@
-// Pictures that the site puts in by itself: from its own shelf at once, and new ones from the free services. The services here are made up, so that the test is the same
-// every time and nobody's quota is used. What is sent to them is checked: the description of a picture, and nothing else.
+// Pictures that the site puts in by itself: new ones for every video from the free services, by what is said in it, and from its own shelf only for what has an exact form.
+// The services here are made up, so that the test is the same every time and nobody's quota is used. What is sent to them is checked: the description of a picture,
+// and nothing else.
 //   node tests/pictures.mjs <folder for results> <clip> <picture>          SHELF=real: the pictures that are really on the shelf, as a person sees them
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ await context.route(u => !u.href.startsWith(b.url) && /^https?:/.test(u.protocol
   }
   if (path === '/api/v2/status/models') return give(r, [{ name: 'Z-Image-Turbo', count: 4, eta: 60 }, { name: 'Krea2-Turbo_fp8', count: 1, eta: 90 }]);
   if (path === '/api/v2/generate/async') return give(r, { id: 'order-' + out.length });
+  if (path.startsWith('/api/v2/generate/check/') && how.crowd === 'expired') return r.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
   if (path.startsWith('/api/v2/generate/check/')) return give(r, { done: how.crowd === 'ready' && ++how.looks > 1, faulted: false, is_possible: true, wait_time: 3, queue_position: how.crowd === 'ready' ? 40 : 5000 });
   return give(r, q.method() === 'DELETE' ? {} : { generations: [{ img: PICS.crowd.toString('base64'), censored: false }] });
 });
@@ -60,13 +62,20 @@ try {
   await tap('[data-tab=pic]');
   await shot('first');
   if (real) {          // the shelf as it is, and services that nobody answers at: what is ready comes in, and the video is made with it
-    await page.evaluate(() => { const L = live(), say = ['זה היה בבית המקדש', 'ומשה עומד מול הסנה הבוער', 'והתפילין על היד שלך']; say.forEach((text, i) => push({ op: 'text', id: L[2 + 3 * i].id, text })); });
-    await wait(() => !Q.list.length && !Q.busy && ['temple', 'bush', 'tefillin'].every(k => S.data.doc.broll.some(m => m.kid === k)));
-    const has = JSON.parse(readFileSync(join(ROOT, 'shelf/shelf.json'), 'utf8')), all = await page.evaluate(() => S.data.doc.broll.map(m => ({ id: m.id, kid: m.kid }))), due = all.filter(m => has[m.kid]);
+    await page.evaluate(() => { const L = live(), say = ['זה היה בבית המקדש', 'ומשה עומד מול הסנה הבוער']; say.forEach((text, i) => push({ op: 'text', id: L[2 + 3 * i].id, text })); });
+    await page.waitForFunction(() => !Q.list.length && !Q.busy && ['temple', 'bush'].every(k => S.data.doc.broll.some(m => m.kid === k)), null, { timeout: 30000 }).catch(async e => { console.log('  kids:', await page.evaluate(() => S.data.doc.broll.map(m => m.kid).join(' ')), JSON.stringify(await page.evaluate(() => S.data.doc.lines.map(l => l.words.map(w => w.t).join(' ')).slice(0, 12)))); throw e; });
+    await wait(() => !Q.list.length && !Q.busy && ['temple', 'bush'].every(k => S.data.doc.broll.some(m => m.kid === k)));
+    const has = JSON.parse(readFileSync(join(ROOT, 'shelf/shelf.json'), 'utf8')), all = await page.evaluate(() => S.data.doc.broll.map(m => ({ id: m.id, kid: m.kid }))), due = all.filter(m => m.kid === 'temple' && has[m.kid]), other = all.find(m => m.kid === 'bush');
     await wait(ids => ids.every(id => S.data.doc.broll.find(m => m.id === id).file), due.map(m => m.id));
     const got = await Promise.all(due.map(async m => ({ ...m, ...await state(m.id) })));
-    report('what is on the shelf is in the video at once', due.length && got.every(m => m.ai === 1 && m.w === 864 && m.h === 1536 && has[m.kid].some(f => m.lib === 'site.' + f)), `${all.map(m => m.kid + (has[m.kid] ? '' : ' (not on the shelf yet)')).join(', ')}, ${((Date.now() - ready) / 1000).toFixed(1)} s after the review opened`);
+    report('what has an exact form comes from the shelf at once', due.length === 1 && got.every(m => m.ai === 1 && m.w === 864 && m.h === 1536 && has[m.kid].some(f => m.lib === 'site.' + f)), `${all.map(m => m.kid).join(', ')}, ${((Date.now() - ready) / 1000).toFixed(1)} s after the review opened`);
     for (const m of due) { await page.evaluate(id => seeMoment(id), m.id); await page.waitForTimeout(1200); await shot('real-' + m.kid); await page.locator(`.mom[data-id="${m.id}"] [data-m=good]`).click({ timeout: 1500 }).catch(() => { }); }
+    const ready_one = page.locator(`.mom[data-id="${other.id}"] .libr button`);
+    await page.evaluate(id => seeMoment(id), other.id);
+    report('anything else waits for a new picture, and the ready one is only offered', has.bush && !await page.evaluate(id => S.data.doc.broll.find(m => m.id === id).file, other.id) && await ready_one.count() === 1);
+    await ready_one.click();
+    await wait(id => S.data.doc.broll.find(m => m.id === id).file, other.id);
+    due.push(other);
     await tap('#top [data-do=approve]');
     await page.waitForSelector('#modal #yes');
     await shot('approve');
@@ -81,36 +90,39 @@ try {
   }
   await wait(() => S.data.doc.broll.length && S.data.doc.broll.every(m => m.file || m.real));
   const M = await page.evaluate(() => S.data.timeline.broll.map(b => b.id)), first = await state(M[0]);
-  await shot('shelf');
-  report('every moment has a picture of the shelf at once', first.ai === 1 && first.w === 1080 && /^site\./.test(first.lib), `${M.length} moments, ${((Date.now() - ready) / 1000).toFixed(1)} s after the review opened; ${JSON.stringify(first)}`);
-  report('and nothing went out for them', !out.length, services().join(' '));
+  await shot('new');
+  report('every moment gets a new picture, made for this video, that waits for approval', first.ai === 1 && !first.ok && first.w === 1152 && !first.lib && /\.jpeg$/.test(first.name) && services().every(h => h.endsWith('.hf.space')),
+    `${M.length} moments, ${((Date.now() - ready) / 1000).toFixed(1)} s after the review opened; ${JSON.stringify(first)}; ${out.map(q => q.path.slice(0, 40)).join(' ')}`);
   await page.evaluate(id => seeMoment(id), M[0]);
   await page.waitForTimeout(1500);
   await shot('seen');
-
-  // another picture: the next one of the shelf, and then a new one
-  const button = (id, what) => page.locator(`.mom[data-id="${id}"] [data-m=${what}]`), changed = (id, was) => wait(([id, was]) => { const m = S.data.doc.broll.find(m => m.id === id); return m.file && m.file !== was; }, [id, was]);
-  await button(M[0], 'again').click();
-  await changed(M[0], first.file);
-  const second = await state(M[0]);
-  report('another picture: also from the shelf', second.lib !== first.lib && /^site\./.test(second.lib) && !out.length, `${first.lib} ${second.lib}`);
-  await button(M[0], 'again').click();
-  await page.waitForTimeout(300);
-  await shot('painting');
-  await changed(M[0], second.file);
-  const third = await state(M[0]);
-  await shot('new');
-  report('and then a new one, that waits for approval', third.ai === 1 && !third.ok && third.w === 1152 && /\.jpeg$/.test(third.name) && services().every(h => h.endsWith('.hf.space')), `${JSON.stringify(third)}; ${out.map(q => q.path.slice(0, 40)).join(' ')}`);
-  await page.evaluate(id => seeMoment(id), M[0]);
-  await page.waitForTimeout(1500);
-  await shot('new-seen');
   const joined = JSON.parse(out.find(q => q.path.startsWith('/gradio_api/queue/join')).sent);
   report('the size that was asked for', joined.data[1] === '1152x2048 ( 9:16 )' && joined.fn_index === 2, JSON.stringify(joined.data).slice(0, 200));
   const asked = out.findIndex(q => q.path.startsWith('/gradio_api/queue/data'));
-  report('asked once, and heard under the same name', out.filter(q => q.path.startsWith('/gradio_api/queue/join')).length === 1 && out[asked].path.includes(joined.session_hash));
+  report('asked once for each, and heard under the same name', out.filter(q => q.path.startsWith('/gradio_api/queue/join')).length === M.length && out[asked].path.includes(joined.session_hash));
+
+  // another picture: a new one again. Then the quick painter has given all that it gives in a day: the volunteers paint, and no ready picture takes the place of a new one
+  const button = (id, what) => page.locator(`.mom[data-id="${id}"] [data-m=${what}]`), changed = (id, was) => wait(([id, was]) => { const m = S.data.doc.broll.find(m => m.id === id); return m.file && m.file !== was; }, [id, was]);
+  await button(M[0], 'again').click();
+  await page.waitForTimeout(300);
+  await shot('painting');
+  await changed(M[0], first.file);
+  const second = await state(M[0]);
+  report('another picture: a new one too', second.file !== first.file && second.w === 1152 && !second.lib, JSON.stringify(second));
+  how.quick = 'quota';
+  out.length = 0;
+  await button(M[0], 'again').click();
+  await changed(M[0], second.file);
+  const third = await state(M[0]);
+  await shot('volunteers-again');
+  report('the share of the day is used up: a new one from the volunteers, not a ready one', third.w === 768 && !third.lib && !third.ok && services().includes('aihorde.net'), `${JSON.stringify(third)}; ${out.map(q => q.path.slice(0, 40)).join(' ')}`);
+  out.length = 0;
+  await button(M[0], 'again').click();
+  await changed(M[0], third.file);
+  const fourth = await state(M[0]);
+  report('and the spent share is not asked for again', fourth.w === 768 && !fourth.lib && !services().some(h => h.endsWith('.hf.space')), `${JSON.stringify(fourth)}; ${[...new Set(services())].join(' ')}`);
 
   // a description in the person's own words, when the quick painter has nothing more to give today
-  how.quick = 'quota';
   out.length = 0;
   await tap('#addm');
   await page.locator('#modal [data-line]:not([disabled])').nth(-3).click();
@@ -142,18 +154,24 @@ try {
   await shot('offline');
   report('no network: the picture that was there stays, and nobody is told of an error', (await state(M.at(-1))).file === left.file && !await page.locator('.toast.bad, #toast.bad').count());
 
-  // an hour when the line of the volunteers is longer than an order lives there: a plain sentence, and the order is taken back
+  // a long line at the volunteers: the order stays, the screen is kept on, and an order that ran out is placed again. After more than an hour, a plain sentence
   Object.assign(how, { off: false, crowd: 'busy' });
   out.length = 0;
-  const card = page.locator(`.mom[data-id="${M.at(-1)}"]`);
+  const card = page.locator(`.mom[data-id="${M.at(-1)}"]`), orders = () => out.filter(q => q.path.startsWith('/api/v2/generate/async')).length;
   await button(M.at(-1), 'clear').click();
   await wait(id => !S.data.doc.broll.find(m => m.id === id).file, M.at(-1));
   await card.locator('textarea').fill('סבתא מוזגת תה');
   await card.locator('textarea').evaluate(t => t.blur());
-  const busy = await card.locator('.say2', { hasText: 'השירותים החינמיים שמציירים עמוסים עכשיו' }).waitFor({ timeout: 25000 }).then(() => true, () => false);
-  await page.waitForTimeout(500);
+  await wait(id => S.data.pics.jobs[id]?.go, M.at(-1), 60000);
+  await page.waitForTimeout(8000);
   await shot('busy');
-  report('a busy hour is said in plain words', busy && await button(M.at(-1), 'again').innerText() === 'נסה שוב' && out.filter(q => q.method === 'DELETE').length === 1, await card.locator('.say2').innerText().catch(() => 'no words'));
+  const waiting = await page.evaluate(id => ({ go: S.data.pics.jobs[id].go, on: document.visibilityState === 'visible', say: document.querySelector('#main').innerText.match(/כדאי להשאיר את העמוד פתוח[^\n]*/)?.[0] }), M.at(-1));
+  report('a long line: the picture stays on its way, with the screen on', waiting.go && waiting.on && waiting.say && orders() === 1 && !out.some(q => q.method === 'DELETE'), JSON.stringify(waiting));
+  how.crowd = 'expired';
+  const busy = await card.locator('.say2', { hasText: 'השירותים החינמיים שמציירים עמוסים עכשיו' }).waitFor({ timeout: 60000 }).then(() => true, () => false);
+  await page.waitForTimeout(500);
+  await shot('given-up');
+  report('four orders that ran out are said in plain words', busy && orders() === 4 && await button(M.at(-1), 'again').innerText() === 'נסה שוב', `${orders()} orders`);
   for (let i = 0; i < 4 && (await state(M.at(-1))).file !== left.file; i++) { await tap('[data-do=undo]'); await wait(() => !Q.list.length && !Q.busy); await page.waitForTimeout(400); }
   report('and what was there comes back with undo', (await state(M.at(-1))).file === left.file);
 

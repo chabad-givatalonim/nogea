@@ -124,12 +124,12 @@ The computer program also has a grammar model that helps to divide captions. It 
 
 ## The shelf of ready pictures
 
-`shelf/` holds pictures that were made ahead, for the ideas that the engine offers by itself (`scenes.py` and `knowledge.py`). They come into a video at once and send nothing out. The free services paint only what is not here.
+`shelf/` holds the pictures that were made ahead and looked at, for the ideas the engine offers (`scenes.py` and `knowledge.py`). The owner's decision of 27 December 2026: **no picture is made ahead any more.** Every video gets new pictures, painted for what is said in it, and waiting up to an hour for a good result is fine. The ready ones that were already checked stay, and nothing is added to them.
 
+- Automatically, the shelf is used only for what has an exact form (`pictures.PRECISE`: the Temple, the Tabernacle, the Menorah, and the like). Other ready pictures are offered under the moment card, and a person chooses them by hand.
 - `shelf/shelf.json` is the list, `shelf/small/` holds small copies for the screen. `python3 tools/shelf.py` says what is missing, `add` and `out` change it. A number is never used twice, because a phone may still hold the old picture under that name.
-- **Whoever adds a picture looks at it first**, against the rules above: the form of holy things, head coverings, ordinary modest people, whole hands and faces, no writing that a reader would take for real letters, no crosses or statues.
+- **Whoever changes the shelf looks at each picture first**, against the rules above: the form of holy things, head coverings, ordinary modest people, whole hands and faces, no writing that a reader would take for real letters, no crosses or statues. Pictures with a defect (a wrong number of hands or fingers, limbs in the wrong place, objects that are not what they should be) are taken out, not kept.
 - Several pictures for one idea are welcome: "תמונה אחרת" goes through them, and one that was in a video lately is not taken again by itself for a month.
-- The first ones were painted here on 27 December 2026 with an open model (FLUX.2 [klein] 4B, Apache 2.0). What has an exact form, such as the Temple, the Tabernacle and the Menorah, was first built by its measures in Blender and painted over that. The site needs neither of them.
 
 ## Notes for improvement
 

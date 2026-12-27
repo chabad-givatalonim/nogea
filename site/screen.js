@@ -90,7 +90,8 @@ const FORGETS = /iPhone|iPad|Macintosh.*Version\//.test(navigator.userAgent) ? '
 // ---------- the work goes on only while the page is open and the screen is on ----------
 let lock = null;
 function awake() {
-  const busy = coming || S.state?.projects.some(p => /^(working|rendering|queued)$/.test(p.status));
+  const painting = S.state?.projects.some(p => p.making && !p.offline);          // pictures that are on their way: the line may take an hour
+  const busy = coming || painting || S.state?.projects.some(p => /^(working|rendering|queued)$/.test(p.status));
   if (!busy) { lock?.then(l => l.release()).catch(() => { }); lock = null; } else if (!lock && !document.hidden) {
     const mine = lock = navigator.wakeLock?.request('screen') ?? null, gone = () => { if (lock === mine) lock = null; };
     mine?.then(l => l.addEventListener('release', gone), gone);                // no: an old phone, or a battery that is almost empty

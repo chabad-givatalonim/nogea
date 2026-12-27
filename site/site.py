@@ -485,8 +485,9 @@ def begin(most=60, ready="{}"):
         return add_file(self, path, re.sub(r"(?i)\.jpg$", ".jpeg", name), **more)
     project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full, project.Project.add_file = put, soft, frames, view, full, add
 
-    # Pictures. First the shelf of the site: for every idea that the engine offers, pictures that were made ahead and looked at. Then the free services, as in the
-    # computer program. They get the description of the picture and nothing else
+    # Pictures. New ones are painted for every video by the free services, as in the computer program. They get the description of the picture and nothing else. The
+# shelf of the site (pictures that were made ahead and looked at) comes in by itself only for what has an exact form.
+    # shelf of the site (pictures that were made ahead and looked at) is only for what has an exact form, and for when the quick painter has nothing more to give
     try:
         ready = {"site." + f: (kid, k) for kid, files in json.loads(ready).items() for k, f in enumerate(files)}
     except (ValueError, AttributeError):
@@ -579,6 +580,7 @@ def begin(most=60, ready="{}"):
     services.time = SimpleNamespace(time=time.time, strftime=time.strftime, gmtime=time.gmtime, sleep=pause)
     services.uuid = SimpleNamespace(uuid4=lambda: SimpleNamespace(hex=trip.id))
     net.fetch, net.lines, net.online = fetch, lines, browser.online
+    services.CROWD_MODELS = services.CROWD_MODELS[:2]          # the third is an older kind, with more wrong hands and faces
 
     class Maker(pictures.Maker):
         """There is no account here. The quick painter is an open demonstration that gives every visitor a few pictures a day, and when they are used up the
@@ -588,11 +590,13 @@ def begin(most=60, ready="{}"):
             return not services.resting("spaces") and any(not services.resting(r[0]) for r in services.STILLS)
 
         @staticmethod
-        def shelf(p, m, fresh):
-            """A picture that is here at once and was looked at is better than a new one. New ones come when it was in a video lately and the quick painter is awake."""
+        def shelf(p, m, fresh=False):
+            """By itself, only for what has an exact form, such as the Temple. Everything else is painted for this video, by what is said in it, however long the line is
+            (the owner's decision, 27 December 2026). The ready pictures of other ideas wait under the moment, for a person to choose."""
+            if m.get("kid") not in pictures.PRECISE:
+                return None
             here = {f.get("lib") for f in p.files().values()}
-            row = next((r for r in p.shelf(m) if r["file"] not in here), None)
-            return row if row and (not fresh or m.get("kid") in pictures.PRECISE or time.time() - row.get("used", 0) > 30 * 86400) else None
+            return next((r for r in p.shelf(m) if r["file"] not in here), None)
 
         @staticmethod
         def crowded(j):
@@ -604,13 +608,10 @@ def begin(most=60, ready="{}"):
             if j["st"] == "asked" and "eta" in j:
                 del j["eta"]
                 j["left"] = 0                      # nobody knows yet
-            elif j["st"] == "asked" and j["left"] + time.time() - j["t"] > 1.3 * services.CROWD_LIFE:          # it would be deleted there before its turn comes: better to say so
-                services.crowd_drop(j["rid"])
-                return self.crowded(j)
             return did
 
         def stopped(self, p, j, e, had):
-            if e.text == "expired" and time.time() - j["t"] < 1.3 * services.CROWD_LIFE:          # this page was open all the time, and the line was too long
+            if e.text == "expired" and j.get("lost", 0) >= 3:          # four orders, more than an hour of waiting: better to say so
                 return self.crowded(j)
             return super().stopped(p, j, e, had)
 
@@ -619,9 +620,9 @@ def begin(most=60, ready="{}"):
             return True
 
         def again(self, p, mid, new=False):
-            """Another picture: the next one of the shelf, for as long as there is one that was not in this video yet."""
+            """Another picture: a new one. For what has an exact form, first the next one of the shelf."""
             m = next(x for x in p.doc()["broll"] if x["id"] == mid)
-            row = None if new else self.shelf(p, m, False)
+            row = None if new else self.shelf(p, m)
             if not row:
                 return super().again(p, mid, new)
             rec = p.from_library(row)
