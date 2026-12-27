@@ -34,15 +34,16 @@ export class Feed {
 /** Frame k of the fixed 30 a second is the last one that starts before the middle of its place, as in ffmpeg's fps filter */
 export const middle = k => (k + 0.5) / FPS - 5e-6;
 
-/** Single frames as they stand on the screen (9:16, no zoom), at this width: [ImageData] */
-export async function stills(clip, times, width) {
-  const h = Math.round(width * H / W / 2) * 2, ctx = new OffscreenCanvas(width, h).getContext('2d', { alpha: false, willReadFrequently: true }), out = [];
+/** Single frames that fill w x h around the middle of the face, with no zoom: [ImageData] */
+export async function stills(clip, times, w, h) {
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true }), s = Math.max(w / clip.w, h / clip.h), out = [];
+  const box = [clamp(clip.w * clip.cx - w / s / 2, 0, clip.w - w / s), (clip.h - h / s) / 2, w / s, h / s];
   ctx.imageSmoothingQuality = 'high';
   const order = times.map((t, i) => i).sort((a, b) => times[a] - times[b]), feed = new Feed(clip, order.map(i => times[i]));
   try {
     for (const i of order) {
-      (await feed.next()).draw(ctx, ...view(clip, 1), 0, 0, width, h);
-      out[i] = ctx.getImageData(0, 0, width, h);
+      (await feed.next()).draw(ctx, ...box, 0, 0, w, h);
+      out[i] = ctx.getImageData(0, 0, w, h);
     }
   } finally { await feed.close(); }
   return out;
@@ -74,7 +75,7 @@ const size = pic => pic.draw ? [pic.displayWidth, pic.displayHeight] : [pic.widt
 /** The moving logo inside its disc, while the last words are said */
 let pad = null;
 function logo(ctx, A, t, see) {
-  const disc = see.image(A.disc), [now, next] = see.logo ?? [];
+  const disc = see.image(A.disc)?.pic, [now, next] = see.logo ?? [];
   if (!disc || !now) return;
   const n = A.box[2] - A.box[0], ox = A.box[0] - A.x, oy = A.box[1] - A.y, p = (t - A.start) * A.speed;
   if (pad?.canvas.width !== disc.width || pad.canvas.height !== disc.height) pad = new OffscreenCanvas(disc.width, disc.height).getContext('2d');
@@ -107,7 +108,7 @@ export function clipOf(clips, f) {
   return [clips[k], f];
 }
 
-/** One moment of the reel. S: the scene. see: what is ready for this moment: base {pic, clip}, roll, logo [now, next], image(key) */
+/** One moment of the reel. S: the scene. see: what is ready for this moment: base {pic, clip}, roll, logo [now, next], image(key) -> {pic, x, y} */
 export function paint(ctx, S, t, see) {
   const b = rollAt(S, t);
   if (b && see.roll) put(ctx, see.roll, drift(b, ...size(see.roll), t));
@@ -116,7 +117,7 @@ export function paint(ctx, S, t, see) {
     const img = see.image(l.img), k = Math.min(1, l.fi ? (t - l.start + 1 / FPS) / l.fi : 1, l.fo ? (l.end - t) / l.fo : 1);
     if (!img || k <= 0.003) continue;
     ctx.globalAlpha = k;
-    ctx.drawImage(img, l.x, l.y);
+    ctx.drawImage(img.pic, img.x, img.y);
   }
   ctx.globalAlpha = 1;
   if (S.anim && t >= S.anim.start - EPS) logo(ctx, S.anim, t, see);
@@ -137,10 +138,10 @@ export const inside = (b, clip, t) => { const dur = Math.max(0.1, clip.end - cli
 export const logoTimes = (A, t) => { const p = Math.max(0, (t - A.start) * A.speed); return [middle(Math.round(Math.min(p, A.skip[0]) * FPS)), middle(Math.round(Math.max(0, p - A.skip[0] + A.skip[1]) * FPS))]; };
 
 // ---------- the finished video ----------
-/** A file in the browser's own storage to write into, or memory where there is none: {target, done() -> File or Blob, drop()} */
-export async function output(name) {
+/** A file in this folder of the browser's own storage to write into, or memory where there is none: {target, done() -> File or Blob, drop()} */
+export async function output(dir, name) {
   try {
-    const dir = await navigator.storage.getDirectory(), file = await dir.getFileHandle(name, { create: true }), h = await file.createSyncAccessHandle();
+    const file = await dir.getFileHandle(name, { create: true }), h = await file.createSyncAccessHandle();
     h.truncate(0);
     const to = new WritableStream({ write: ({ data, position }) => { if (h.write(data, { at: position }) < data.byteLength) throw new Error('no room left'); } });
     return { target: new MB.StreamTarget(to, { chunked: true, chunkSize: 2 ** 21 }), done: () => { h.flush(); h.close(); return file.getFile(); }, drop: () => { h.close(); return dir.removeEntry(name).catch(() => {}); } };

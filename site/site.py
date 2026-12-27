@@ -1,12 +1,25 @@
 # -*- coding: utf-8 -*-
 """What a browser has instead of a computer. The engine in source/engine runs here as it is; only the doors it goes out through are
-changed: other programs, threads, the network. Loaded first by worker.js, under the name site_."""
+changed: other programs, threads, the network, and the frames of the clip. Loaded first by worker.js, under the name site_.
+
+Python cannot stop here and wait for the browser. So when the engine asks for something that only the browser can make (frames of a clip,
+the transcript, the finished video), Need goes up through everything, the browser makes it, and the same step runs again. What was already
+done is on the disk or in KEPT, exactly as when a computer went off in the middle of the work."""
+import collections
 import concurrent.futures
+import copy
+import hashlib
+import io
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import browser                                    # worker.js
 
@@ -51,12 +64,50 @@ class Pool(concurrent.futures.Executor):
 threading.Thread, threading.Timer, concurrent.futures.ThreadPoolExecutor = Now, Never, Pool
 
 
+# ---------- what only the browser can make ----------
+class Need(BaseException):
+    """Not an Exception, so that no "except" of the engine stops it on its way out. line: where to tell how far the work is."""
+
+    def __init__(self, what, line=None):
+        super().__init__(what["kind"])
+        self.what, self.line = json.dumps(what, sort_keys=True), line
+
+
+KEPT, BROKEN, WAITING = collections.OrderedDict(), {}, SimpleNamespace(line=None)
+
+
+def need(kind, line=None, **what):
+    n = Need(dict(what, kind=kind), line)
+    if n.what in BROKEN:                           # the browser tried and could not
+        from common import ToolError
+        raise ToolError(BROKEN.pop(n.what))
+    raise n
+
+
+def failed(what, why):
+    BROKEN[what] = why
+
+
+def keep(key, value, size=0):
+    """Remembered until newer things take its place."""
+    KEPT[key] = value, size
+    while len(KEPT) > 1 and sum(s for _, s in KEPT.values()) > 9e7:
+        KEPT.popitem(last=False)
+    return value
+
+
 # ---------- no other programs: only ffmpeg, in the same worker ----------
 def run(cmd, stdout=None, stderr=None, capture_output=False, check=False, **k):
     cmd = [str(c) for c in cmd]
     if not cmd[0].endswith("ffmpeg"):
         raise FileNotFoundError(2, "No such file or directory", cmd[0])
+    if cmd[-5:] == ["-c", "copy", "-f", "null", "-"]:             # media.probe counts the frames by reading the whole clip. Here Mediabunny counts them
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
     r = browser.ffmpeg(cmd[1:])
+    if r is None or r.code == 134 and ("crash", *cmd) not in KEPT:                       # it fell, or was put away: a new one is made, once
+        if r is not None:
+            keep(("crash", *cmd), 1)
+        need("ffmpeg")
     out, err = r.out.to_bytes(), r.err.encode()
     if check and r.code:
         raise subprocess.CalledProcessError(r.code, cmd, out, err)
@@ -64,7 +115,16 @@ def run(cmd, stdout=None, stderr=None, capture_output=False, check=False, **k):
     return subprocess.CompletedProcess(cmd, r.code, out if capture_output or stdout == want else None, err if capture_output or stderr == want else None)
 
 
-subprocess.run = run
+really_copy = shutil.copyfile
+
+
+def copyfile(src, dst, **k):
+    """A clip is not copied: the second name reads the same file."""
+    return dst if browser.link(str(src), str(dst)) else really_copy(src, dst, **k)
+
+
+subprocess.run, shutil.copyfile = run, copyfile
+shutil.disk_usage = lambda path: SimpleNamespace(total=0, used=0, free=browser.free())
 
 
 # ---------- the transcriber's worker: w_ear.py as it is, and only the network itself in ear.js ----------
@@ -102,3 +162,414 @@ def listen(work):
     w_ear.say = lambda stage, value: browser.tell("heard", json.dumps([stage, value]))
     sys.argv = ["w_ear.py", work]
     w_ear.main()
+
+
+# ---------- the engine, step by step ----------
+class Shown(BaseException):
+    """compose.render was reached only to know what the video would show."""
+
+
+def begin():
+    """The engine's modules with the browser behind their doors, and the work that was left in the middle. Called once by worker.js."""
+    import numpy as np
+
+    import audio
+    import brand
+    import builder
+    import common
+    import compose
+    import engine
+    import media
+    import paint
+    import project
+    import server
+    import stage
+    import w_faces
+    from common import FFMPEG, FPS, ToolError
+    common.DEFAULT_SETTINGS.update(mode="review", pics=False)               # the site never goes out for pictures
+
+    # A clip of the work folder (master.mp4, proxy.mp4) is only a note here: which clip of the person it is. Nothing is encoded ahead
+    def note(path):
+        with open(path, "rb") as f:
+            b = f.read(2000)
+        return json.loads(b)["clips"] if b.startswith(b'{"clips"') else None
+
+    real_text, real_frames, real_master = media._probe_text, media.sample_frames, media.make_master
+
+    def probe_text(path):
+        c = note(path)
+        if c is None:
+            return real_text(path)
+        n = sum(q["frames"] for q in c)
+        return {"duration": n / FPS, "has_audio": False, "has_video": True, "width": 1080, "height": 1920, "rotation": 0, "fps": float(FPS), "codec": "h264",
+                "pix_fmt": "yuv420p", "matrix": "bt709", "primaries": "bt709", "transfer": "bt709", "nb_frames": n}
+
+    def stills(path, times, w, h):
+        """Frames of a clip, as the engine wants them: rows of blue, green, red."""
+        s = os.stat(path)
+        keys = [("still", str(path), s.st_mtime_ns, s.st_size, round(t, 4), w, h) for t in times]
+        lack = [k[4] for k in keys if k not in KEPT]
+        if lack:
+            need("stills", path=str(path), times=lack, w=w, h=h)
+        return [KEPT[k][0] for k in keys]
+
+    def brought(what, pics):
+        q = json.loads(what)
+        s = os.stat(q["path"])
+        for t, p in zip(q["times"], pics):
+            im = np.frombuffer(p.to_bytes(), np.uint8).reshape(q["h"], q["w"], 4)[..., 2::-1].copy()
+            keep(("still", q["path"], s.st_mtime_ns, s.st_size, t, q["w"], q["h"]), im, im.nbytes)
+
+    def sample_frames(path, times, width=480, matrix="bt709"):
+        return real_frames(path, times, width, matrix) if note(path) is None else list(zip(times, stills(path, times, width, round(width * 8 / 9) * 2)))
+
+    middle = {}
+
+    def make_master(sources, work, face_x=None, on_progress=None):
+        middle.update(face_x or {})
+        return real_master(sources, work, face_x, on_progress)
+
+    def sound_only(cmd, total, on_progress=None, priority=0):
+        """make_master asks for the picture and the sound in one command. The picture stays in the clip, and only the sound is taken out."""
+        cmd = [str(c) for c in cmd]
+        src, k = cmd[2], cmd.index("-an")
+        Path(cmd[k + 1]).write_text(json.dumps({"clips": [{"file": src, "cx": middle.get(src, 0.5), "frames": clip(src)["frames"]}]}))
+        common.run([cmd[0], "-hide_banner", "-nostdin", "-y", "-v", "error", "-i", src] + cmd[k + 2:])
+
+    def clip(src):
+        s = os.stat(src)
+        k = "clip", src, s.st_size
+        return KEPT[k][0] if k in KEPT else need("clip", path=src)
+
+    media._probe_text, media.sample_frames, media.make_master, media.ffmpeg_progress = probe_text, sample_frames, make_master, sound_only
+    media.make_proxy = lambda work, on_progress=None: shutil.copyfile(Path(work) / "master.mp4", Path(work) / "proxy.mp4")
+
+    # The other processes: the faces are found here, the transcript comes from the transcriber's worker
+    class Frames:
+        """What w_faces.py reads from ffmpeg, frame after frame."""
+
+        def __init__(self, cmd, **k):
+            fps, w, h = re.match(r"fps=([\d.]+),scale=(\d+):(\d+)", cmd[cmd.index("-vf") + 1]).groups()
+            path = cmd[cmd.index("-i") + 1]
+            n = max(1, round(media.probe(path)["duration"] * float(fps)))
+            self.pics, self.k, self.stdout = stills(path, [(i + 0.5) / float(fps) for i in range(n)], int(w), int(h)), 0, self
+
+        def read(self, size):
+            self.k += 1
+            if WAITING.line:
+                WAITING.line("P faces %.3f" % min(1, self.k / len(self.pics)))
+            return self.pics[self.k - 1][..., ::-1].tobytes() if self.k <= len(self.pics) else b""
+
+        def wait(self, timeout=None):
+            return 0
+    w_faces.subprocess = SimpleNamespace(Popen=Frames, PIPE=-1, DEVNULL=-3)
+
+    def run_worker(script, args, on_line=None, timeout=3600, cancelled=None):
+        args = [str(a) for a in args]
+        if script == "w_ear.py":
+            media.resample16(Path(args[0]) / "voice_raw.wav").tofile(Path(args[0]) / "voice16.f32")
+            need("listen", on_line, work=args[0])
+        if script != "w_faces.py":
+            raise ToolError("%s: not here" % script)
+        WAITING.line = on_line
+        sys.argv = [script, args[0], args[1], "count:18" if args[2] == "2" else args[2]]          # a quarter of a second for each, where a computer needs a tenth
+        w_faces.main()
+    engine.run_worker = builder.run_worker = run_worker
+
+    # Captions, logos and their times are the engine's. What is drawn is drawn once, when somebody asks to see it, and serves the preview and the video
+    class Png(bytes):
+        key = ""
+
+    def painter():
+        k = "painter", brand.sig()
+        return KEPT[k][0] if k in KEPT else keep(k, paint.Painter(stage.logo_file, brand.look()))
+
+    def tag(*a):
+        return json.dumps([brand.sig(), *a], ensure_ascii=False)
+
+    def closing(side, still):
+        k = "closing", tag(side, still)
+        return KEPT[k][0] if k in KEPT else keep(k, painter().closing(side, still))
+
+    def shot(key):
+        """(PNG, x, y) of one caption or logo. The key says what to draw."""
+        what, *a = json.loads(key)[1:]
+        if what == "closing":
+            return closing(*a[:2])[a[2]]
+        return KEPT[key][0] if key in KEPT else keep(key, getattr(painter(), what)(*a), 40000)
+
+    class Shots:
+        """stage.Stage"""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def caption(self, words, y=None):
+            return tag("caption", words, y), 0, 0
+
+        def corner(self, side):
+            return tag("corner", side), 0, 0
+
+        def closing(self, side, still=False):
+            card, disc, box = closing(side, still)
+            png = Png(disc[0])
+            png.key = tag("closing", side, still, 1)
+            return (tag("closing", side, still, 0), 0, 0), (png, *disc[1:]), box
+
+        def cover(self, *a):
+            return painter().cover(*a)
+    stage.Stage = Shots
+
+    class Layer:
+        def __init__(self, img, x, y, start, end, fade_in=0.0, fade_out=0.0):
+            self.row = {"img": getattr(img, "key", img), "start": start, "end": end, "fi": fade_in, "fo": fade_out}
+
+    class Anim(compose.Anim):
+        """The engine works out the times of the moving logo. Its frames are read by whoever draws it, so here one empty frame is enough."""
+
+        def __init__(self, info, disc, box, start, total):
+            n = box[2] - box[0]
+            compose.subprocess = SimpleNamespace(run=lambda *a, **k: SimpleNamespace(stdout=bytes(n * n * 3)), PIPE=-1, DEVNULL=-3)
+            try:
+                super().__init__(info, disc, box, start, total)
+            finally:
+                compose.subprocess = subprocess
+            self.row = {"disc": disc[0].key, "x": self.x, "y": self.y, "box": list(box), "start": start, "speed": self.speed, "skip": list(self.skip)}
+
+    class Opened:
+        """compose.VideoClip, for an added clip: the browser opened it before it was given to the engine."""
+
+        def __init__(self, item, size=None):
+            pass
+
+        def close(self):
+            pass
+
+    def render(master, size, segs, sound, out, *, plan, layers=(), broll=(), preview=False, on_progress=None, cancelled=None, max_mb=60):
+        n = sum(b - a for a, b in segs)
+        if not n:
+            raise ToolError("לא נשאר מה להציג בסרטון")
+        if preview:                                # the screen shows the clip itself, and only the sound is made ahead
+            return os.replace(sound, out)
+        S = {"segs": [list(s) for s in segs], "plan": [list(p) for p in plan], "layers": [l.row for l in layers if isinstance(l, Layer)],
+             "anim": next((l.row for l in layers if isinstance(l, Anim)), None),
+             "broll": [dict(b, file=str(b["file"]), kind="video" if Path(b["file"]).suffix.lower() in common.VIDEO_EXT else "image", focus=b.get("focus")) for b in sorted(broll, key=lambda b: b["start"])]}
+        if peek:
+            raise Shown(S)
+        key = hashlib.sha1(json.dumps(S, sort_keys=True).encode() + Path(sound).read_bytes()).hexdigest()[:16]
+        if not browser.made(key, str(out)):
+            m4a = Path(out).with_name("sound.m4a")
+            common.run([FFMPEG, "-y", "-v", "error", "-i", sound, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-t", "%.4f" % (n / FPS), m4a])
+            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(60 * 8000 / (n / FPS)) - 200))          # as in compose.render
+    compose.Layer, compose.Anim, compose.VideoClip, compose.render = Layer, Anim, Opened, render
+
+    peek, real_build = [], audio.build
+
+    def build(work, segs, islands, dst, target=-14.0, bed=None):
+        if peek:
+            return None
+        k = "sound", str(work), os.stat(Path(work) / "voice_clean.wav").st_mtime_ns, json.dumps([segs, target, bed and [str(bed[0]), bed[1]]])
+        if k in KEPT:
+            level, b = KEPT[k][0]
+            Path(dst).write_bytes(b)
+            return level
+        level = real_build(work, segs, islands, dst, target, bed)
+        b = Path(dst).read_bytes()
+        return keep(k, (level, b), len(b))[0]
+    audio.build = build
+
+    # What the screen and the engine know about a video, told while the work goes on
+    real_set, real_soft, all_frames, real_full = project.Project.set, project.Project.soft, project.Project.frames, server.full
+
+    def told(p, kw):
+        E = server.ENGINE
+        if peek or E is None:
+            return
+        if E.job and E.job[1] == p.id and "progress" in kw and p.state.get("status") in ("working", "rendering"):          # a step that runs again does not go back
+            p.state["progress"] = E.high = max(E.high, kw["progress"])
+        now = p.id, p.state.get("status"), p.state.get("stage"), int(100 * (p.state.get("progress") or 0))
+        if now != E.last and p.state.get("status"):
+            E.last = now
+            browser.tell("brief", json.dumps(server.brief(p), ensure_ascii=False))
+
+    def put(self, **kw):
+        real_set(self, **kw)
+        told(self, kw)
+
+    def soft(self, **kw):
+        real_soft(self, **kw)
+        told(self, kw)
+
+    def frames(self, times, w):
+        """All the missing ones are asked for together."""
+        lack = [t for t in times if not (self.dir / "frames" / ("%d-%d.jpg" % (int(round(t * 1000)), w))).exists()]
+        if lack:
+            media.sample_frames(self.work / ("master.mp4" if w > 540 else "proxy.mp4"), lack, 1080 if w > 540 else w)
+        return all_frames(self, times, w)
+
+    def scene(p):
+        """What the finished video would show right now: the engine's own _render, up to the place where the picture is made."""
+        if not p.segs() or not (p.work / "master.mp4").exists():
+            return None
+        q = copy.copy(p)
+        q.set = q.soft = lambda **kw: None
+        q._doc = {k: v for k, v in p.doc().items() if k != "music"}
+        peek.append(1)
+        try:
+            server.ENGINE._render(q)
+        except Shown as s:
+            return s.args[0]
+        except ToolError as e:
+            common.log("scene:", e)
+        finally:
+            peek.clear()
+
+    def full(p, info=None):
+        return dict(real_full(p, info), scene=scene(p))
+
+    def view(cmd, **k):
+        """project.add_file: a light copy of an added clip for the screen, and a picture of it. The screen plays the clip itself."""
+        out = str(cmd[-1])
+        if out.endswith(".view.mp4"):
+            shutil.copyfile(cmd[cmd.index("-i") + 1], out)
+        else:
+            Path(out).write_bytes(browser.thumb().to_bytes())
+    project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full = put, soft, frames, view, full
+
+    class Engine(engine.Engine):
+        def __init__(self):
+            super().__init__()
+            self.job, self.high, self.last = None, 0, None
+            self.cv.wait = lambda timeout=None: setattr(self, "stop", True)          # the list is empty: _loop ends instead of waiting
+
+        def room(self, need):
+            if not peek:
+                engine.Engine.room(min(need, 2e8))          # the clip is already here, and no copy of it is made
+
+        def _mine(self, kind, p):
+            if self.job != (kind, p.id):
+                self.job, self.high = (kind, p.id), 0
+
+        def _process(self, p):
+            self._mine("process", p)
+            if not (p.work / "master.mp4").exists() and self.footage(p):
+                for s in p.state["sources"]:
+                    clip(s)
+            super()._process(p)
+
+        def _render(self, p):
+            if not peek:
+                self._mine("render", p)
+            super()._render(p)
+
+        def cover_png(self, p, st, d):
+            if peek:
+                return b""
+            k = "cover", p.id, tag(d["cover"], d.get("side"))
+            return KEPT[k][0] if k in KEPT else keep(k, super().cover_png(p, st, d))
+
+        def step(self):
+            """The work that waits, until nothing is left."""
+            self.stop = False
+            try:
+                self._loop()
+                self.job = None
+            except Need as n:
+                self.q.insert(0, self.job)
+                WAITING.line = n.line
+                raise
+            finally:
+                self.stop = False
+
+        def previews(self):
+            """_previews, once. True: something still waits."""
+            due = [k for k, t in self.pv_want.items() if time.time() - t > 0.7]
+            for pid in due[:1]:
+                p, self.pv_busy = project.get(pid), pid
+                try:
+                    if p and p.has_doc() and p.segs():
+                        self.make_preview(p)
+                        browser.tell("brief", json.dumps(server.brief(p), ensure_ascii=False))
+                except Exception:  # noqa: BLE001
+                    common.log_exc("preview")
+                finally:
+                    self.pv_busy = None
+                self.pv_want.pop(pid, None)
+            return bool(self.pv_want)
+
+        def forget(self, pid):
+            """Here the clip and the finished video are the site's own copies, and they go too."""
+            p = project.get(pid)
+            if p and p.state.get("hidden"):
+                for f in p.state.get("sources") or []:
+                    Path(f).unlink(missing_ok=True)
+                if p.state.get("out"):
+                    shutil.rmtree(p.state["out"], ignore_errors=True)
+            super().forget(pid)
+
+    class Answer(server.Handler):
+        """One request of the screen: the routes of server.py, without a server. file: the answer is this file."""
+
+        def __init__(self, method, path, body):
+            self.command, self.path, self.rfile, self.wfile = method, path, io.BytesIO(body), io.BytesIO()
+            self.headers = {"Host": "localhost", "X-App": "nogea", "Content-Length": str(len(body))}
+            self.code, self.type, self.file, self.close_connection = 0, "", "", False
+            getattr(self, "do_" + method)()
+
+        def send_response(self, code, message=None):
+            self.code = code
+
+        def send_header(self, key, value):
+            if key == "Content-Type":
+                self.type = value
+
+        def end_headers(self):
+            pass
+
+        def send_file(self, path, cache=None):
+            if not Path(path).is_file():
+                return self.send(404, {"error": "לא נמצא"})
+            self.code, self.file = 200, str(path)
+            self.type = server.TYPES.get(Path(path).suffix.lower(), "application/octet-stream")
+
+        def body_file(self, dst):
+            if not browser.made("up", str(dst)):
+                raise ToolError("ההעלאה נקטעה")
+
+    def request(method, path, body):
+        a = Answer(method, path, body.encode())
+        return a.code, a.type, a.file, a.wfile.getvalue().decode()
+
+    def arrived(name, info):
+        """A clip was put in the folder. It becomes a project at once: here nothing is copied for minutes, as from a phone."""
+        src = str(common.RAW_DIR / name)
+        keep(("clip", src, os.stat(src).st_size), json.loads(info))
+        for _ in range(8):
+            E.scan()
+            p = next((p for p in project.all_projects() if src in p.state.get("sources", [])), None)
+            if p:
+                return p.id
+
+    E = server.ENGINE = Engine()
+    E.stop = True                                  # its endless loops end at once: step() does the work
+    E.start()
+    E.stop = False
+    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
+                     clip=lambda src, info: keep(("clip", src, os.stat(src).st_size), json.loads(info)) and None, anim=lambda: str(stage.logo_file("anim") or ""))
+
+
+def ask(name, *a):
+    """The way in for worker.js: {"ok": the answer}, or {"need": what has to be made before the same call can go on}."""
+    try:
+        return json.dumps({"ok": globals()[name](*a)}, ensure_ascii=False)
+    except Need as n:
+        return json.dumps({"need": n.what})
+
+
+def far(x):
+    """How far the browser is with what the job waits for: a number, or a line of w_ear.py."""
+    if WAITING.line:
+        WAITING.line(x)

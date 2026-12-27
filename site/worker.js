@@ -1,7 +1,9 @@
 // The engine's worker: Python (Pyodide) runs source/engine as it is, and ffmpeg stands behind its subprocess calls.
 // The same file also serves as the transcriber: another worker, with fewer modules and the network of ear.js, that is ended when it is done.
-// A message is {id, do, args}; the answer is {id, ok} or {id, error}. While it works it also sends {tell, ...}.
+// A message is {id, do, args}; the answer is {id, ok} or {id, error}. While it works it also sends {tell, value}.
 import { loadPyodide } from '../lib/pyodide/pyodide.mjs';
+import { connect } from './connect.js';
+import { Disk } from './disk.js';
 
 const HERE = new URL('../', import.meta.url).href;
 // The modules of source/engine that work in a browser. Not here: the server's launcher, the big transcriber and the grammar model
@@ -12,8 +14,8 @@ const ASSETS = ['fonts/Rubik.ttf', 'fonts/Heebo.ttf', 'logos/nogea.png', 'logos/
 const LISTEN = ['captions', 'common', 'ear', 'hear', 'hebrew', 'learn', 'lexicon', 'media', 'speech', 'w_ear'].map(m => m + '.py');
 const HOME = '/nogea/source', FOLDERS = { NOGEA_DATA: '/data', NOGEA_SHARED: '/data', NOGEA_RAW: '/raw', NOGEA_OUT: '/out', NOGEA_MUSIC: '/tunes' };
 
-let py = null, core = null;
-const tell = (what, more) => postMessage({ tell: what, ...more });
+let py = null, core = null, site = null, disk = null;
+const tell = (what, value) => postMessage({ tell: what, value });
 const bytes = async path => {
   const r = await fetch(HERE + path);
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
@@ -26,14 +28,18 @@ function put(FS, path, data) {
   FS.writeFile(path, data);
 }
 // A clip as a file of Python or ffmpeg: it stays on the disk, and is read bit by bit when something asks for it
-function lazy(FS, path, blob) {
+function lazy(FS, path, blob, at = blob.lastModified ?? Date.now()) {
   const on = FS.filesystems.WORKERFS;
   on.reader ??= new FileReaderSync();
   FS.mkdirTree(parent(path));
   if (FS.analyzePath(path).exists) FS.unlink(path);
-  on.createNode(FS.lookupPath(parent(path)).node, path.slice(path.lastIndexOf('/') + 1), on.FILE_MODE, 0, blob, new Date(blob.lastModified ?? Date.now()));
+  on.createNode(FS.lookupPath(parent(path)).node, path.slice(path.lastIndexOf('/') + 1), on.FILE_MODE, 0, blob, new Date(at));
 }
-const blobAt = path => { const at = py.FS.analyzePath(path); return at.exists && at.object.contents instanceof Blob ? at.object.contents : null; };
+/** What stands behind a file of Python: the blob itself, or a new one with what is in memory */
+function blobAt(path, type = '') {
+  const { node } = py.FS.lookupPath(path, { follow: true }), c = node.contents;
+  return c instanceof Blob ? c : new Blob([c.slice(0, node.usedBytes)], { type });
+}
 
 // ---------- ffmpeg ----------
 async function startFFmpeg() {
@@ -49,6 +55,7 @@ async function startFFmpeg() {
 
 // One command. Paths are those of Python's files: what stands after -i goes in, any other path comes out, and "-" is the bytes that are given back
 function ffmpeg(list) {
+  if (!core) return null;
   const args = list.toJs(), F = core.FS, P = py.FS, log = [], into = [], out = [];
   let pipe = null;
   for (let i = 0; i < args.length; i++) {
@@ -71,7 +78,7 @@ function ffmpeg(list) {
   try {
     code = core.exec(...args);
   } catch (e) {
-    core = null;                                            // it cannot be used again; a new one is made before the next step
+    core = null;                                            // it cannot be used again. Python asks for a new one
     return { code: 134, out: new Uint8Array(), err: log.join('\n') + '\n' + e };
   } finally {
     core?.reset();
@@ -92,11 +99,143 @@ async function startEar() {
 const decoder = () => Object.entries(net.W).filter(([k]) => /^[ht]\./.test(k)).map(([name, v]) => ({ name, shape: v.shape, data: v }));
 const network = f => net.run(f), table = x => net.table(x);
 
+// ---------- what the engine asks the browser to make, and Python cannot wait for (Need in site.py) ----------
+const V = () => import('./video.js');
+const made = new Map();                                      // finished videos, and the file that is being taken in, until Python puts them in their place
+let thumb = null, free = 1e12;
+async function clipsOf(list) {
+  const { open } = await V();
+  return Promise.all(list.map(async c => Object.assign(await open(blobAt(c.file), c.cx), { frames: c.frames })));
+}
+const close = clips => clips.forEach(c => c.input.dispose());
+
+const BRING = {
+  async ffmpeg() { core = await startFFmpeg(); },
+  async clip({ path }) {
+    const [c] = await clipsOf([{ file: path, cx: 0.5 }]), n = Math.round((c.end - c.t0) * 30);
+    close([c]);
+    site.clip(path, JSON.stringify({ frames: n }));
+  },
+  async stills({ path, times, w, h }, what) {
+    const { stills } = await V(), clips = await clipsOf(JSON.parse(site.note(path)) ?? [{ file: path, cx: 0.5 }]);
+    try { site.brought(what, (await stills(clips[0], times, w, h)).map(i => i.data)); } finally { close(clips); }
+  },
+  async listen({ work }) {
+    const FS = py.FS, files = {}, words = '/data/dictionary.json';
+    for (const f of ['voice16.f32', 'islands.json', 'env.npy']) files[f] = FS.readFile(`${work}/${f}`);
+    FS.unlink(`${work}/voice16.f32`);
+    if (FS.analyzePath(words).exists) files[words] = FS.readFile(words);
+    const r = await (await ears()).ask('listen', { files });
+    for (const [f, data] of Object.entries(r)) put(FS, `${work}/${f}`, data);
+    hush();
+  },
+  async record({ key, S, clips: list, sound, kbps }) {
+    const aac = py.FS.readFile(sound), { load, open, output, record } = await V(), clips = await clipsOf(list), media = {}, shots = new Map();
+    for (const b of S.broll) media[b.file] ??= await load(blobAt(b.file), b.kind);
+    for (const k of [...S.layers.map(l => l.img), S.anim?.disc]) if (k && !shots.has(k)) shots.set(k, await picture(k));
+    const logo = S.anim && await open(blobAt(site.anim())), big = crypto.randomUUID(), to = await output(disk.dir, big);
+    disk.hold.add(big);
+    try {
+      await record(S, { clips, media, logo, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => site.far(x), stopped: () => !site.going() });
+    } catch (e) { await to.drop(); throw e; } finally { close([...clips, ...Object.values(media).map(m => m.clip).filter(Boolean), ...(logo ? [logo] : [])]); }
+    const file = await to.done();
+    made.set(key, file instanceof File ? Object.assign(file, { big }) : file);
+  },
+};
+async function picture(key) {
+  const s = site.shot(key), [png, x, y] = s.toJs();
+  s.destroy();
+  return { pic: await createImageBitmap(new Blob([png], { type: 'image/png' })), x, y };
+}
+
+// The transcriber: a second worker, only for as long as it is needed
+let second = null;
+const ears = () => second ??= (async () => {
+  const w = new Worker(import.meta.url, { type: 'module' }), ask = connect(w, (what, v) => what === 'heard' && site.far(`P ${v[0]} ${v[1]}`));
+  await ask('start', { role: 'ear' });
+  return { ask, end: () => w.terminate() };
+})();
+function hush() { second?.then(e => e.end(), () => {}); second = null; }
+
+/** One call of Python. When it asks for something, that is made and the call starts again */
+async function python(name, ...args) {
+  for (;;) {
+    const r = JSON.parse(site.ask(name, ...args));
+    if (!r.need) return r.ok;
+    const what = JSON.parse(r.need);
+    if (name === 'step') await disk.save();
+    try { await BRING[what.kind](what, r.need); } catch (e) {
+      console.warn(what.kind, String(e?.stack ?? e));
+      if (what.kind === 'listen') hush();
+      if (String(e?.message) !== 'stopped') site.failed(r.need, WHY[what.kind] ?? WHY.clip);
+    }
+    await room();
+  }
+}
+const WHY = {
+  clip: 'הדפדפן לא הצליח לקרוא את הסרטון. כדאי לנסות שוב, או לפתוח את האתר בדפדפן אחר',
+  listen: 'התמלול נעצר באמצע. כדאי לסגור לשוניות אחרות ולנסות שוב',
+  record: 'הכנת הסרטון נעצרה באמצע. כדאי לסגור לשוניות אחרות ולנסות שוב',
+};
+const room = async () => { const e = await navigator.storage?.estimate?.().catch(() => null); if (e?.quota) free = e.quota - e.usage; };
+
+// The work itself, one step after the other. The screen is answered in between
+let work = null, more = false;
+function go() {
+  more = true;
+  work ??= (async () => {
+    while (more) { more = false; await python('step'); await disk.save(); }
+  })().catch(e => console.error(String(e?.stack ?? e))).finally(() => { work = null; tell('idle'); });
+}
+let soon = 0;
+function previews(ms) {
+  soon ||= setTimeout(async () => {
+    soon = 0;
+    const again = await python('previews').catch(e => console.error(String(e?.stack ?? e)));
+    await disk.save();
+    if (again) previews(200);
+  }, ms);
+}
+
+// ---------- what the screen asks for ----------
+/** A request, as the screen sends it to server.py. file: what is uploaded with it. The answer: {code, json} or {code, blob} */
+async function api({ method = 'GET', path, body = '' }) {
+  const [code, type, file, text] = await python('request', method, path, body);
+  if (method === 'POST') { await disk.save(); go(); previews(750); } else if (path.startsWith('/api/p/')) previews(10);
+  return file ? { code, type, blob: blobAt(file, type) } : { code, json: JSON.parse(text || 'null') };
+}
+let turn = Promise.resolve();
+const upload = args => turn = turn.catch(() => {}).then(async () => {                     // one after the other
+  const { path, file } = args, video = /\.(mp4|mov|m4v|mkv|avi|webm|3gp|mts|m2ts)$/i.test(file.name), raw = path.startsWith('/api/upload');
+  let info = null;
+  if (video && !path.startsWith('/api/tunes')) {                                          // can this browser read it at all?
+    const { open, stills } = await V(), c = await open(file).catch(e => { console.warn(String(e)); throw new Error('unreadable'); });
+    try {
+      if (!c.reads) throw new Error('unreadable');
+      info = { frames: c.frames };
+      if (raw) ears();                                                                    // it will be needed soon, and takes a while to load
+      else {
+        const k = 480 / Math.max(c.w, c.h), [im] = await stills(c, [Math.min(1, (c.end - c.t0) / 3)], Math.round(c.w * k / 2) * 2, Math.round(c.h * k / 2) * 2);
+        const x = new OffscreenCanvas(im.width, im.height);
+        x.getContext('2d').putImageData(im, 0, 0);
+        thumb = new Uint8Array(await (await x.convertToBlob({ type: 'image/jpeg', quality: 0.85 })).arrayBuffer());
+      }
+    } finally { close([c]); }
+  }
+  await room();
+  if (free < file.size + 2e8) throw new Error('full');
+  made.set('up', await disk.keep(file, x => tell('copied', x)));
+  const r = await api({ method: 'POST', path });
+  made.delete('up');
+  if (raw && r.code === 200) { r.json.id = await python('arrived', r.json.name, JSON.stringify(info)); await disk.save(); go(); }
+  return r;
+});
+
 // ---------- start ----------
 async function start({ role = 'engine' } = {}) {
   const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); }, ear = role === 'ear';
   const files = Promise.all([...(ear ? LISTEN : ENGINE).map(f => 'engine/' + f), ...(ear ? ['vocab.txt.gz'] : ASSETS).map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
-  const site = bytes('site/site.py'), heavy = (ear ? startEar() : startFFmpeg().then(c => { core = c; })).then(() => mark(ear ? 'model' : 'ffmpeg'));
+  const doors = bytes('site/site.py'), heavy = (ear ? startEar() : startFFmpeg().then(c => { core = c; })).then(() => mark(ear ? 'model' : 'ffmpeg'));
   py = await loadPyodide({
     indexURL: HERE + 'lib/pyodide/', packages: ear ? ['numpy'] : ['numpy', 'pillow'], stdout: s => console.log(s), stderr: s => console.warn(s),
     env: { HOME: '/home/web', NOGEA_LIGHT: '1', NOGEA_FFMPEG: '/nogea/ffmpeg', PYTHONDONTWRITEBYTECODE: '1', ...FOLDERS },
@@ -104,14 +243,30 @@ async function start({ role = 'engine' } = {}) {
   mark('python');
   for (const [f, data] of await files) put(py.FS, `${HOME}/${f}`, data);
   put(py.FS, '/nogea/ffmpeg', new Uint8Array());
-  put(py.FS, `${HOME}/engine/site_.py`, await site);
-  py.registerJsModule('browser', { ffmpeg, decoder, network, table, vocab: () => net.vocab, tell: (what, json) => tell(what, { value: JSON.parse(json) }) });
+  put(py.FS, `${HOME}/engine/site_.py`, await doors);
+  py.registerJsModule('browser', {
+    ffmpeg, decoder, network, table, vocab: () => net.vocab, tell: (what, json) => tell(what, JSON.parse(json)), free: () => free, thumb: () => thumb,
+    link(from, to) { const at = py.FS.analyzePath(from); if (!at.exists || !(at.object.contents instanceof Blob)) return false; lazy(py.FS, to, at.object.contents); return true; },
+    made(key, path) { const b = made.get(key); if (b) lazy(py.FS, path, b, Date.now()); return !!b; },
+  });
   py.runPython(`import sys; sys.path.insert(0, ${JSON.stringify(HOME + '/engine')}); import site_`);
+  if (role === 'site') {                                     // the whole of it: what was kept on this device, and the work that was left in the middle
+    await alone();
+    disk = new Disk(py.FS, (path, blob, at) => lazy(py.FS, path, blob, at), Object.values(FOLDERS).filter((f, i, a) => a.indexOf(f) === i));
+    await disk.open();
+    await room();
+    site = py.pyimport('site_');
+    site.begin();
+    took.kept = !!(disk.dir && disk.db);
+  }
   mark('engine');
   await heavy;
   mark('ready');
+  if (site) go();
   return took;
 }
+/** Two tabs would write over each other's work */
+const alone = () => new Promise((ok, no) => navigator.locks ? navigator.locks.request('nogea', { ifAvailable: true }, l => { if (!l) return void no(new Error('open')); ok(); return new Promise(() => {}); }) : ok());
 
 // One transcription: the files of the work folder in, what was heard out
 async function listen({ files }) {
@@ -124,15 +279,21 @@ async function listen({ files }) {
 const DO = {
   start,
   listen,
+  api,
+  upload,
+  /** For the preview: the clips of a video, a caption or a logo that was drawn, the moving logo */
+  clips: ({ id }) => JSON.parse(site.note(`/data/projects/${id}/work/master.mp4`)).map(c => ({ ...c, blob: blobAt(c.file) })),
+  shot: async ({ key }) => picture(key),
+  anim: () => blobAt(site.anim(), 'video/mp4'),
   put: ({ path, data }) => put(py.FS, path, data),
   get: ({ path }) => py.FS.readFile(path),
   py: ({ code }) => py.runPython(code),                    // from here on: for the tests
   network: ({ f }) => network(f),
   lazy: ({ path, blob }) => lazy(py.FS, path, blob),
   async record({ S, paths, sound, kbps, name }) {
-    const V = await import('./video.js'), clips = [], to = await V.output(name);
-    for (const p of paths) clips.push(await V.open(blobAt(p)));
-    await V.record(S, { clips, image: () => null, sound: py.FS.readFile(sound), target: to.target, kbps });
+    const { open, output, record } = await V(), clips = [], to = await output(await navigator.storage.getDirectory(), name);
+    for (const p of paths) clips.push(await open(blobAt(p)));
+    await record(S, { clips, image: () => null, sound: py.FS.readFile(sound), target: to.target, kbps });
     return to.done();
   },
 };
