@@ -131,6 +131,12 @@ def _punct_like(old_last, new):
     return new + (old_last[i + len(core):] if core else "")
 
 
+def _only_prefix(e, heard):
+    """התיקון הוא אות שימוש שחסרה ("עוד" ל"לעוד"), או שהמילה שנשמעה כבר כתובה בו: אין מה לתקן, ו"לעוד" לא הופך ל"ללעוד"."""
+    w, r = norm(e["wrong"].split()[0]), [norm(x) for x in e["right"].split()]
+    return heard in r or (r[0] != w and r[0].endswith(w) and all(x in PREFIX for x in r[0][:-len(w)]))
+
+
 def apply(toks, common=None):
     """מחיל את המילון על מילים חדשות. מחזיר (מילים, רשימת הצעות {index: הצעה}).
     מתקן לבד כשזה בטוח: המילה השגויה אינה מילה רגילה, או שההקשר זהה. אחרת – רק מציע,
@@ -152,6 +158,8 @@ def apply(toks, common=None):
                 for c in (1, 2):
                     if len(ns[0]) - c >= 3 and all(x in PREFIX for x in ns[0][:c]):
                         e = E.get(" ".join([ns[0][c:]] + ns[1:]))
+                        if e and _only_prefix(e, ns[0]):
+                            e = None
                         if e:
                             pre = ns[0][:c]
                             break
@@ -174,6 +182,10 @@ def apply(toks, common=None):
             i += L
             continue
         right = (pre + e["right"]).split()
+        while len(right) > 1 and out and norm(right[0]) == norm(out[-1]["t"]):          # המילה שהתיקון מוסיף כבר נשמעה הפעם
+            del right[0]
+        while len(right) > 1 and norm(right[-1]) == after:
+            del right[-1]
         a, b = T[0]["a"], T[-1]["b"]
         w = [max(1.5, len(norm(x))) for x in right]
         acc = 0.0
