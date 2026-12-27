@@ -129,6 +129,7 @@ async function clipsOf(list) {
 const close = clips => clips.forEach(c => c.input.dispose());
 
 const BRING = {
+  async save() {},                                           // python() has just done it
   async ffmpeg() { core = await startFFmpeg(); },
   async clip({ path }) {
     const [c] = await clipsOf([{ file: path, cx: 0.5 }]), n = Math.round((c.end - c.t0) * 30);
@@ -229,7 +230,8 @@ async function api({ method = 'GET', path, body = '' }) {
 let turn = Promise.resolve();
 const upload = args => turn = turn.catch(() => {}).then(async () => {                     // one after the other
   let { path, file } = args, info = null;
-  const video = /\.(mp4|mov|m4v|mkv|avi|webm|3gp|mts|m2ts)$/i.test(file.name), raw = path.startsWith('/api/upload');
+  const video = /\.(mp4|mov|m4v|mkv|avi|webm|3gp|mts|m2ts)$/i.test(file.name), raw = path.startsWith('/api/upload'), same = raw && await python('known', file.name, file.size);
+  if (same) return { code: 200, json: { id: same, same: true } };
   if (/^image\//.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {              // HEIC of iPhones, for example: the engine cannot open it
     const pic = await createImageBitmap(file).catch(() => { throw new Error('picture'); }), x = new OffscreenCanvas(pic.width, pic.height), name = file.name.replace(/\.\w+$/, '') + '.jpg';
     x.getContext('2d').drawImage(pic, 0, 0);
@@ -319,6 +321,9 @@ const DO = {
   file: ({ path }) => blobAt(path),
   /** What is heard in the preview: the sound of the cut, with the melody under it */
   sound: async ({ id, file, bed = '', gain = 0 }) => blobAt(await python('heard', id, file, bed, gain), 'audio/wav'),
+  /** What takes room on this device, and freeing the room of one video */
+  shelf: () => python('shelf'),
+  async clear({ id }) { await python('clear', id); await disk.save(); await room(); },
   /** The big files of the transcriber, ahead of the first clip */
   async ahead() { if (await self.caches?.open(LIB).then(c => c.match(HERE + 'lib/ear/ear.bin')).catch(() => null)) return; await bytes('lib/ear/ear.bin'); },
   put: ({ path, data }) => put(py.FS, path, data),

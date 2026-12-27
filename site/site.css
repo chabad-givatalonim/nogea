@@ -12,6 +12,9 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 .load { margin: 18px 4px; color: var(--mute); }
 .load[hidden], .two, #large { display: none; }
 .home .vid { margin-top: 14px; }
+.back small { display: block; color: var(--mute); font-size: 14px; }
+.back .btn { flex: none; }
+.done img.show { height: min(70vh, 640px); border-radius: 18px; }
 
 @media (max-width: 760px) {
   #top { height: 58px; gap: 4px; padding: 0 10px; }
@@ -90,7 +93,7 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
   .tune .hd > b { max-width: 100%; }
 
   .done { flex-direction: column; justify-content: flex-start; align-items: center; gap: 16px; padding: 14px 14px 40px; }
-  .done video { height: 52dvh; flex: none; border-radius: 16px; }
+  .done video, .done img.show { height: 52dvh; flex: none; border-radius: 16px; }
   .done .r { width: 100%; max-width: 480px; }
   .done h2 { font-size: 25px; }
   .done .btns { margin: 14px 0; }

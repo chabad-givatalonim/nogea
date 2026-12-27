@@ -7,14 +7,14 @@ import { Player } from './player.js';
 const WRONG = {
   unreadable: 'הדפדפן הזה לא מצליח לפתוח את הסרטון. כדאי לנסות מהטלפון שבו הוא צולם, או מ-Chrome או Safari מעודכנים.',
   picture: 'הדפדפן הזה לא מצליח לפתוח את התמונה. כדאי לשמור אותה כ-JPG ולנסות שוב.',
-  full: 'אין מספיק מקום פנוי במכשיר הזה. אפשר להסיר סרטונים ישנים או לפנות מקום, ולנסות שוב.',
+  full: 'אין מספיק מקום פנוי במכשיר הזה. כדאי לפנות מקום ולנסות שוב.',
 };
 let copied = () => { }, coming = 0;
 on('copied', x => copied(x));
 send = async (url, file, onProgress) => {
   await started;
   copied = x => onProgress?.(x);
-  const r = await ask('upload', { path: url, file }).catch(e => { throw new Error(WRONG[e.message] ?? 'ההעלאה נכשלה'); });
+  const r = await ask('upload', { path: url, file }).catch(e => { if (e.message === 'full') shelf(WRONG.full); throw new Error(WRONG[e.message] ?? 'ההעלאה נכשלה'); });
   if (r.code !== 200) throw new Error(r.json?.error || 'ההעלאה נכשלה');
   return r.json;
 };
@@ -24,12 +24,67 @@ uploadRaw = async files => {
   coming++;
   for (const f of files) {
     bar(0);
-    try { last = (await send(`/api/upload?name=${encodeURIComponent(f.name)}`, f, bar)).id; } catch (e) { toast(e.message, true); }
+    try {
+      const r = await send(`/api/upload?name=${encodeURIComponent(f.name)}`, f, bar);
+      last = r.id;
+      if (r.same) toast('הסרטון הזה כבר כאן, עם כל התיקונים');
+    } catch (e) { toast(e.message, true); }
   }
   coming--;
   bar(null);
-  if (last && files.length === 1 && S.screen === 'home') go(last); else if (last) { toast('התקבל. מתחיל לעבוד.'); poll(); }
+  if (last) navigator.storage?.persist?.().catch(() => { });                  // a browser that is short of room will not clear this site first
+  if (last && files.length === 1 && S.screen === 'home') { await poll(); go(last); } else if (last) { toast('התקבל. מתחיל לעבוד.'); poll(); }
 };
+
+// ---------- room on this device ----------
+const KIND = { done: ['מוכן לפרסום', 'לפנות מקום', 'הצילום והסרטון המוכן יימחקו מהמכשיר הזה. הטקסטים, השער והתיקונים נשארים.'], open: ['עוד לא הסתיים', 'למחוק', 'יימחקו הצילום, הכתוביות והתיקונים. אי אפשר להחזיר אותם.'], old: ['נשארו הטקסטים והתיקונים', 'למחוק', 'יימחקו גם הטקסטים והתיקונים. אי אפשר להחזיר אותם.'] };
+/** What each video takes, and a way to make room. why: what made it open by itself */
+async function shelf(why = '') {
+  const all = (await ask('shelf')).sort((a, b) => b.size - a.size), mb = n => `${Math.max(1, Math.round(n / 1e6))} מ"ב`;
+  if (why && !all.length) return;
+  const m = modal(`<h3>מקום במכשיר</h3><p>${why || (all.length ? `הסרטונים שכאן תופסים ${mb(all.reduce((n, p) => n + p.size, 0))}.` : 'עוד אין כאן סרטונים.')}</p><p class="help">עשרת הסרטונים המוכנים האחרונים נשמרים בשלמותם. מהישנים יותר נשארים הטקסטים, השער והתיקונים. סרטון שלא הסתיים לא נמחק לבד אף פעם.</p>
+    ${all.map(p => `<p class="back" data-p="${p.id}"><span class="grow"><b>${esc(p.name)}</b><small>${KIND[p.kind][0]} · ${mb(p.size)}</small></span><button class="btn small">${KIND[p.kind][1]}</button></p>`).join('')}`);
+  for (const p of all) {
+    const r = $(`[data-p="${p.id}"]`, m), b = $('button', r);
+    b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'כן, למחוק'; b.classList.add('navy'); $('small', r).textContent = KIND[p.kind][2]; return; }
+      b.disabled = true;
+      await ask('clear', { id: p.id }).catch(e => toast(e.message, true));
+      S.homeKey = null;
+      await poll();
+      shelf();
+    };
+  }
+}
+{
+  const was = settingsBox;
+  settingsBox = () => {
+    was();
+    const r = make('<p class="back"><span class="grow">מקום במכשיר<small>כמה תופס כל סרטון, ומה אפשר לפנות</small></span><button class="btn small">להראות</button></p>');
+    $('button', r).onclick = () => shelf();
+    $('#modal .foot').before(r);
+  };
+}
+{ const was = card; card = p => p.asleep ? was(p).replace('>מוכן לפרסום<', '>נשארו הטקסטים<') : was(p); }
+/* Safari, and every browser of an iPhone, clears what a site keeps when nobody opened it for a week */
+const FORGETS = /iPhone|iPad|Macintosh.*Version\//.test(navigator.userAgent) ? 'הדפדפן באייפון ובמק מוחק את מה שכאן אחרי שבוע בלי כניסה לאתר.' : '';
+{
+  const was = notesBox;
+  notesBox = async () => {
+    await was();
+    if (FORGETS) $('#modal .foot').before(make(`<p class="help">${FORGETS} כדאי לשלוח את ההערות לפני כן.</p>`));
+  };
+}
+{
+  const was = failed;
+  failed = s => {
+    was(s);
+    if (!/מקום/.test(s.error)) return;
+    const b = make('<button class="btn">לפנות מקום</button>');
+    b.onclick = () => shelf();
+    $('.center').append(b);
+  };
+}
 
 // ---------- the work goes on only while the page is open and the screen is on ----------
 let lock = null;
@@ -153,19 +208,28 @@ visualViewport?.addEventListener('resize', screenful);
 addEventListener('orientationchange', () => { screenful.most = 0; });
 
 // ---------- the finished video ----------
+const COPY = `<button class="btn" data-copy="instagram">העתק תיאור לאינסטגרם ולפייסבוק</button><button class="btn" data-copy="tiktok">העתק תיאור לטיקטוק</button>
+    <button class="btn" data-copy="youtube">העתק כותרת ליוטיוב שורטס</button><button class="btn" data-copy="whatsapp">העתק הודעה לוואטסאפ</button>`;
+const copies = t => $$('[data-copy]').forEach(b => { b.onclick = () => copy(t[b.dataset.copy] || ''); });
+/** An old video: only what is small stays on the device */
+function remains(pid, s, t, r) {
+  $('#main').innerHTML = `<div class="done"><img class="show" src="/out/${pid}/cover?r=${r}" alt=""><div class="r"><h2>הטקסטים והשער נשארו</h2>
+    <p>${S.data.here ? 'הצילום כאן, ואפשר לתקן ולהכין את הסרטון שוב.' : 'הסרטון עצמו כבר לא שמור במכשיר הזה. כדי להכין אותו שוב, בוחרים את אותו צילום במסך הראשי.'}</p>
+    <div class="btns">${S.data.here ? '<button class="btn main" data-do="edit">לתקן ולהכין שוב</button>' : ''}${COPY}</div></div></div>`;
+  copies(t);
+}
 finished = async () => {
   S.screen = 'done';
   const pid = S.pid, s = S.data.state, t = S.data.doc.texts, c = s.check || {}, r = s.rendered || 0;
   call(`/api/p/${pid}/seen`, {}).catch(() => { });
   header(`<h1 class="grow">${esc(s.name)}</h1><button class="btn" data-do="home">לכל הסרטונים</button>`);
+  if (s.asleep) return remains(pid, s, t, r);
   $('#main').innerHTML = `<div class="done"><video controls playsinline preload="metadata" poster="/out/${pid}/cover?r=${r}" src="/out/${pid}/video?r=${r}"></video><div class="r">
     <h2>${s.dirty ? 'יש שינויים שעוד לא בסרטון' : 'מוכן לפרסום'}</h2><p>${c.duration ? `${Math.round(c.duration)} שניות · ${c.mb} מ"ב · מתאים לאינסטגרם, טיקטוק, פייסבוק, שורטס ווואטסאפ` : ''}</p>
     ${s.old_look && !s.dirty ? '<p class="say2">הלוגו או הצבעים השתנו אחרי שהסרטון הזה הוכן. <button class="btn small" data-do="approve">הכן שוב עם החדשים</button></p>' : ''}
     <div class="btns">${s.dirty ? '<button class="btn main" data-do="approve">הכן את הסרטון מחדש</button>' : ''}<button class="btn ${s.dirty ? '' : 'main'}" id="d-share" hidden>לשתף או לשמור את הסרטון</button><a class="btn navy" id="d-save">להוריד את הסרטון</a><a class="btn" id="d-cover">להוריד את תמונת השער</a>
-    <button class="btn" data-copy="instagram">העתק תיאור לאינסטגרם ולפייסבוק</button><button class="btn" data-copy="tiktok">העתק תיאור לטיקטוק</button>
-    <button class="btn" data-copy="youtube">העתק כותרת ליוטיוב שורטס</button><button class="btn" data-copy="whatsapp">העתק הודעה לוואטסאפ</button>
-    <button class="btn" data-do="edit">רוצה לתקן משהו</button></div><p class="help">כדאי לשמור את הסרטון בטלפון או במחשב. הדפדפן עלול לפנות מקום ולמחוק את מה שכאן.</p></div></div>`;
-  $$('[data-copy]').forEach(b => { b.onclick = () => copy(t[b.dataset.copy] || ''); });
+    ${COPY}<button class="btn" data-do="edit">רוצה לתקן משהו</button></div><p class="help">כדאי לשמור את הסרטון בטלפון או במחשב. ${FORGETS || 'הדפדפן עלול לפנות מקום ולמחוק את מה שכאן.'}</p></div></div>`;
+  copies(t);
   const name = s.name.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'נוגע בפרשה';
   const [video, cover] = await Promise.all(['video', 'cover'].map(async k => fetch(await bring(`/out/${pid}/${k}?r=${r}`)).then(q => q.blob())));
   if (S.screen !== 'done' || S.pid !== pid) return;

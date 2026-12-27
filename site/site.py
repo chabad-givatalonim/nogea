@@ -8,6 +8,7 @@ done is on the disk or in KEPT, exactly as when a computer went off in the middl
 import collections
 import concurrent.futures
 import copy
+import functools
 import hashlib
 import io
 import json
@@ -180,6 +181,7 @@ def begin():
     import compose
     import engine
     import media
+    import music
     import paint
     import project
     import server
@@ -428,7 +430,8 @@ def begin():
             peek.clear()
 
     def full(p, info=None):
-        return dict(real_full(p, info), scene=scene(p))
+        p.looked = time.time()
+        return dict(real_full(p, info), scene=scene(p), here=server.ENGINE.footage(p))
 
     def view(cmd, **k):
         """project.add_file: a light copy of an added clip for the screen, and a picture of it. The screen plays the clip itself."""
@@ -454,21 +457,30 @@ def begin():
             if not peek:
                 engine.Engine.room(min(need, 2e8))          # the clip is already here, and no copy of it is made
 
-        def _mine(self, kind, p):
+        def _count(self, kind, p, do):
+            """One job. It is counted, on the disk, before it starts: a phone that is short of memory closes the page, and it would close it again and again at the same step."""
             if self.job != (kind, p.id):
                 self.job, self.high = (kind, p.id), 0
+                real_set(p, tries=p.state.get("tries", 0) + 1)
+                need("save")
+            try:
+                do()
+            except Exception:
+                real_set(p, tries=0)
+                raise
+            real_set(p, tries=0)
 
         def _process(self, p):
-            self._mine("process", p)
-            if not (p.work / "master.mp4").exists() and self.footage(p):
-                for s in p.state["sources"]:
-                    clip(s)
-            super()._process(p)
+            def do():
+                if not (p.work / "master.mp4").exists() and self.footage(p):
+                    for s in p.state["sources"]:
+                        clip(s)
+                engine.Engine._process(self, p)
+            self._count("process", p, do)
 
         def _render(self, p):
-            if not peek:
-                self._mine("render", p)
-            super()._render(p)
+            do = functools.partial(super()._render, p)
+            do() if peek else self._count("render", p, do)
 
         def cover_png(self, p, st, d):
             if peek:
@@ -482,6 +494,7 @@ def begin():
             try:
                 self._loop()
                 self.job = None
+                self.tidy()
             except Need as n:
                 self.q.insert(0, self.job)
                 WAITING.line = n.line
@@ -514,6 +527,55 @@ def begin():
                 if p.state.get("out"):
                     shutil.rmtree(p.state["out"], ignore_errors=True)
             super().forget(pid)
+
+        def tidy(self, whole=10):
+            """The last ten finished videos stay as they are. A video that is not finished, or that was changed since, is never touched."""
+            music.sweep()
+            old = sorted(filter(over, project.all_projects()), key=lambda p: (not p.state.get("hidden"), p.state.get("rendered") or 0), reverse=True)[whole:]
+            for p in old:
+                if time.time() - getattr(p, "looked", 0) > 900:          # not while somebody looks at it
+                    self.slim(p)
+
+        def slim(self, p):
+            """Of an old video what is small stays: the texts, the cover, the captions and the corrections. When its clip is chosen again, it can be edited again."""
+            for m in [m["id"] for m in p.doc()["broll"] if m.get("file")]:
+                p.apply({"op": "b_clear", "id": m})
+            if p.doc().get("music"):
+                p.apply({"op": "music", "name": ""})
+            real_set(p, asleep=True, rendered_sig=p.content_sig())
+            for f in belongs(p):
+                if f.parent in (p.work, p.media) and (f.parent == p.media or f.name in self.REMADE + self.COPY) or f.suffix != ".json" and f.stat().st_size > (5e4 if p.dir in f.parents else 1e6):
+                    f.unlink(missing_ok=True)
+            common.log("slim", p.name)
+
+    def over(p):
+        """Finished, whole, and nothing was changed since."""
+        return p.state.get("status") == "done" and not p.state.get("asleep") and p.state.get("rendered_sig") == p.content_sig()
+
+    def belongs(p):
+        """Everything of one video: its folder, its clip, and the finished video with its cover."""
+        out = [Path(p.state["out"])] if p.state.get("out") else []
+        return [f for d in [p.dir] + out for f in d.rglob("*") if f.is_file()] + [Path(f) for f in p.state.get("sources") or [] if os.path.exists(f)]
+
+    def shelf():
+        """What takes room on this device."""
+        return [{"id": p.id, "name": p.name, "kind": "done" if over(p) else "old" if p.state.get("asleep") else "open", "size": sum(f.stat().st_size for f in belongs(p))} for p in project.all_projects()]
+
+    def clear(pid):
+        """The person wants the room back: of a finished video the texts stay, and any other one goes altogether."""
+        p = project.get(pid)
+        if over(p):
+            return E.slim(p)
+        real_set(p, hidden=True)
+        E.forget(pid)
+
+    def known(name, size):
+        """The same clip is chosen again: its video is already here, with everything that was corrected in it."""
+        sig = "%s:%d" % (common.safe_name(Path(name).name, 120), size)
+        p = next((p for p in project.all_projects() if p.state.get("sig") == sig and E.footage(p)), None)
+        if p and p.state.get("hidden"):
+            request("POST", "/api/p/%s/unhide" % p.id, "{}")
+        return p.id if p else None
 
     class Answer(server.Handler):
         """One request of the screen: the routes of server.py, without a server. file: the answer is this file."""
@@ -554,7 +616,7 @@ def begin():
         keep(("clip", src, os.stat(src).st_size), json.loads(info))
         for _ in range(8):
             E.scan()
-            p = next((p for p in project.all_projects() if src in p.state.get("sources", [])), None)
+            p = next((p for p in project.all_projects() if src in p.state.get("sources", []) and not p.state.get("hidden")), None)
             if p:
                 return p.id
 
@@ -570,11 +632,14 @@ def begin():
         media.write_wav(out, np.clip(x, -1, 1), sr)
         return str(out)
 
+    for p in project.all_projects():               # a phone that is short of memory closes the page again and again at the same step. After three times it is better to ask than to go round
+        if p.state.get("tries", 0) >= 3 and p.state.get("status") in ("queued", "working", "rendering"):
+            real_set(p, tries=0, status="error", error="הדפדפן סגר את העמוד באמצע העבודה. כדאי לסגור לשוניות ואפליקציות אחרות, ולנסות שוב", failed="render" if p.state["status"] == "rendering" else "process")
     E = server.ENGINE = Engine()
     E.stop = True                                  # its endless loops end at once: step() does the work
     E.start()
     E.stop = False
-    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, heard=heard, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
+    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, heard=heard, shelf=shelf, clear=clear, known=known, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
                      clip=lambda src, info: keep(("clip", src, os.stat(src).st_size), json.loads(info)) and None, anim=lambda: str(stage.logo_file("anim") or ""))
 
 
