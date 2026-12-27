@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { open, report } from './browser.mjs';
+import { open, opening, report } from './browser.mjs';
 
 const [dir, clip, picture, extra, tune] = process.argv.slice(2), wide = !!process.env.WIDE;
 mkdirSync(dir, { recursive: true });
@@ -130,6 +130,7 @@ try {
   const probe = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,duration', '-of', 'json', join(dir, 'out.mp4')], { encoding: 'utf8' }).stdout).streams;
   const total = await page.evaluate(() => S.data.timeline.total);
   report('the finished file', probe[0].width === 1080 && probe[0].height === 1920 && Math.abs(probe[0].duration - total) < 0.04 && Math.abs(probe[1].duration - total) < 0.04, `${total} s; ${probe.map(p => `${p.codec_name} ${p.duration}`).join(', ')}`);
+  opening(join(dir, 'out.mp4'), join(dir, 'cover.jpg'));
   const asked = await inside('self.asked'), most = (asked + 192e3) * total / 8e6, top = wide ? 60 : 46;
   report('small enough: on Android no file above 50 MB can be shared. And no smaller than that', most <= top && asked === 1000 * Math.min(12000, Math.trunc(top * 8000 / total) - 200), `${asked / 1e6} Mbit a second, at most ${most.toFixed(1)} MB`);
   await tap('[data-do=home]');

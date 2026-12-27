@@ -74,7 +74,7 @@ class Need(BaseException):
         self.what, self.line = json.dumps(what, sort_keys=True), line
 
 
-KEPT, BROKEN, WAITING = collections.OrderedDict(), {}, SimpleNamespace(line=None)
+KEPT, BROKEN, WAITING = collections.OrderedDict(), {}, SimpleNamespace(line=None, cover=b"")
 
 
 def need(kind, line=None, **what):
@@ -429,11 +429,12 @@ def begin(most=60):
              "broll": [dict(b, file=str(b["file"]), kind="video" if Path(b["file"]).suffix.lower() in common.VIDEO_EXT else "image", focus=b.get("focus")) for b in sorted(broll, key=lambda b: b["start"])]}
         if peek:
             raise Shown(S)
-        key = hashlib.sha1(json.dumps(S, sort_keys=True).encode() + Path(sound).read_bytes()).hexdigest()[:16]
+        key = hashlib.sha1(json.dumps(S, sort_keys=True).encode() + Path(sound).read_bytes() + WAITING.cover).hexdigest()[:16]
         if not browser.made(key, str(out)):
-            m4a = Path("/nogea/sound.m4a")         # not in the work folder: scene() empties it whenever the screen asks how the video looks
+            m4a, first = Path("/nogea/sound.m4a"), Path("/nogea/cover.jpg")         # not in the work folder: scene() empties it whenever the screen asks how the video looks
+            first.write_bytes(WAITING.cover)       # the cover is the first frame of the video, because that is the one that the networks and WhatsApp show
             common.run([FFMPEG, "-y", "-v", "error", "-i", sound, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-t", "%.4f" % (n / FPS), m4a])
-            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), kbps=min(12000, int(most * 8000 / (n / FPS)) - 200))          # as in compose.render. max_mb is not for here: in a chat no file above 30 MB can be sent
+            need("record", on_progress, key=key, S=S, clips=note(master), sound=str(m4a), cover=str(first), kbps=min(12000, int(most * 8000 / (n / FPS)) - 200))          # as in compose.render. max_mb is not for here: in a chat no file above 30 MB can be sent
     compose.Layer, compose.Anim, compose.VideoClip, compose.render = Layer, Anim, Opened, render
 
     peek, real_build = [], audio.build
@@ -562,7 +563,8 @@ def begin(most=60):
             if peek:
                 return b""
             k = "cover", p.id, tag(d["cover"], d.get("side"))
-            return KEPT[k][0] if k in KEPT else keep(k, super().cover_png(p, st, d))
+            WAITING.cover = KEPT[k][0] if k in KEPT else keep(k, super().cover_png(p, st, d))
+            return WAITING.cover
 
         def step(self):
             """The work that waits, until nothing is left."""

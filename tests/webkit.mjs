@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, join } from 'node:path';
-import { report, ROOT, serve } from './browser.mjs';
+import { opening, report, ROOT, serve } from './browser.mjs';
 
 const [dir, clip, ...more] = process.argv.slice(2), how = more[0] === 'private' ? 'private' : '', given = { '/__clip': clip, ...(more.length === 3 && Object.fromEntries(more.map((f, i) => [`/__${['picture', 'extra', 'tune'][i]}`, f]))) }, BROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', t0 = Date.now(), screen = ':' + (100 + process.pid % 800);
 mkdirSync(dir, { recursive: true });
@@ -142,6 +142,7 @@ x.kill();
 try {
   const p = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,duration', '-of', 'json', join(dir, 'out.mp4')], { encoding: 'utf8' }).stdout).streams;
   report('the finished file', p[0].width === 1080 && p[0].height === 1920 && p[0].codec_name === 'h264' && p[1].codec_name === 'aac' && Math.abs(p[0].duration - p[1].duration) < 0.05, p.map(q => `${q.codec_name} ${q.duration} s, ${q.nb_frames}`).join('; '));
+  opening(join(dir, 'out.mp4'), join(dir, 'cover.jpg'));
 } catch (e) { report('the finished file', false, String(e)); }
 await new Promise(ok => setTimeout(ok, 500));
 rmSync(home, { recursive: true, force: true });

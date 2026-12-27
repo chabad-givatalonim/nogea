@@ -156,18 +156,18 @@ const BRING = {
     hush();
     if (!core) another().catch(() => {});                      // it will be needed soon
   },
-  async record({ key, S, clips: list, sound, kbps }) {
+  async record({ key, S, clips: list, sound, cover, kbps }) {
     await lighter();
     const mine = ++latest, aac = py.FS.readFile(sound), { load, open, output, record } = await V(), clips = await clipsOf(list), media = {}, shots = new Map();
     for (const b of S.broll) media[b.file] ??= await load(blobAt(b.file), b.kind);
     for (const k of [...S.layers.map(l => l.img), S.anim?.disc]) if (k && !shots.has(k)) shots.set(k, await picture(k));
-    const logo = S.anim && await open(blobAt(site.anim())), big = crypto.randomUUID(), to = await output(disk.dir, big);
+    const logo = S.anim && await open(blobAt(site.anim())), first = await createImageBitmap(blobAt(cover, 'image/jpeg')), big = crypto.randomUUID(), to = await output(disk.dir, big);
     disk.hold.add(big);
     try {
-      await record(S, { clips, media, logo, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => { move(); site.far(x); }, stopped: () => mine !== latest || !site.going() });
+      await record(S, { clips, media, logo, cover: first, sound: aac, target: to.target, kbps, image: k => shots.get(k), tick: x => { move(); site.far(x); }, stopped: () => mine !== latest || !site.going() });
     } catch (e) { await to.drop(); throw e; } finally {
       close([...clips, ...Object.values(media).map(m => m.clip).filter(Boolean), ...(logo ? [logo] : [])]);
-      for (const { pic } of [...shots.values(), ...Object.values(media)]) pic?.close();
+      for (const { pic } of [...shots.values(), ...Object.values(media), { pic: first }]) pic?.close();
     }
     const file = await to.done();
     made.set(key, file instanceof File ? Object.assign(file, { big }) : file);

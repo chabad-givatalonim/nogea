@@ -254,8 +254,9 @@ export async function colorsOf(ctx) {
   } catch (e) { console.warn(String(e)); colors?.close(); return null; }
 }
 
-/** Writes the reel: S the scene, clips the talk, media {file: load()}, image(key), sound the AAC track (bytes of an m4a) */
-export async function record(S, { clips, media = {}, image, logo: anim, sound, target, kbps, tick = () => {}, stopped = () => false }) {
+/** Writes the reel: S the scene, clips the talk, media {file: load()}, image(key), sound the AAC track (bytes of an m4a).
+    cover: the picture that takes the place of the very first frame, a thirtieth of a second. Nothing moves and nothing gets longer, and whoever shows a video by its first frame shows the cover */
+export async function record(S, { clips, media = {}, image, cover, logo: anim, sound, target, kbps, tick = () => {}, stopped = () => false }) {
   const n = S.segs.reduce((s, [a, b]) => s + b - a, 0), ctx = new OffscreenCanvas(W, H).getContext('2d', { alpha: false });
   ctx.imageSmoothingQuality = 'high';
   const track = await new MB.Input({ source: new MB.BufferSource(sound), formats: [MB.MP4] }).getPrimaryAudioTrack();
@@ -267,7 +268,11 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
   out.addAudioTrack(audio, { maximumPacketCount: Math.ceil(n / FPS * 48000 / 1024) + 8 });
   await out.start();
   const colors = await colorsOf(ctx);
-  const add = async frame => { if (!frame) return; const s = new MB.VideoSample(frame); try { await video.add(s); } finally { s.close(); } };
+  const add = async frame => {
+    if (!frame) return;
+    const s = new MB.VideoSample(frame), fresh = cover && Math.round(s.timestamp * FPS) === 1;          // after the cover comes another picture, and it starts whole, not as a change of the cover
+    try { await video.add(s, fresh ? { keyFrame: true } : undefined); } finally { s.close(); }
+  };
 
   // The frames of the talk that are really seen, for each clip
   const seen = new Map();
@@ -293,6 +298,7 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
         see.logo = [await rows[0].next(), await rows[1].next()];
       }
       paint(ctx, S, t, see);
+      if (!i && cover) ctx.drawImage(cover, 0, 0, W, H);
       await add(colors ? colors.push(t) : new VideoFrame(ctx.canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) }));
       for (; !next.done && next.value.timestamp < t + 0.5; next = await packets.next()) await audio.add(next.value, { decoderConfig: config });
       if (i % 10 === 0) tick(i / n);

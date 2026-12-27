@@ -65,6 +65,7 @@ def soft(d):
 
 
 rows = [(float(np.abs(a - b).mean()), soft(np.abs(a - b).mean(2))) for a, b in zip(frames(tmp / "out.mp4"), frames(dir / "out.mp4"))]
+rows[0] = 0.0, 0.0                       # on the site the first frame is the cover: browser.mjs looks at it
 mean, worst = np.array(rows).T
 n = round(total * 30)
 

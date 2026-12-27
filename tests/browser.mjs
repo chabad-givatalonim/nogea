@@ -1,4 +1,5 @@
 // A small server for this folder and a headless Chrome for the tests. SITE=https://…/: the site that is on the air, in place of this folder.
+import { spawnSync } from 'node:child_process';
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -43,6 +44,14 @@ export async function worker(b, start = {}, name = 'ask') {
     window[name] = (what, args) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ id: n, do: what, args }); });
     return window[name]('start', start);
   }, [start, name]);
+}
+
+/** The cover is the first frame of a finished video, and only the first one. Both that frame and the next one stand by themselves (key frames), so both are sharp */
+export function opening(video, cover) {
+  const run = (what, ...a) => spawnSync(what, ['-v', 'error', ...a], { maxBuffer: 1e8 }).stdout, raw = (f, n, matrix) => run('ffmpeg', '-i', f, '-frames:v', n, '-vf', `scale=270:480:flags=area${matrix},format=rgb24`, '-f', 'rawvideo', '-');
+  const c = raw(cover, 1, ''), v = raw(video, 2, ':in_color_matrix=bt709:out_range=pc'), size = 270 * 480 * 3, far = at => { let s = 0; for (let i = 0; i < size; i++) s += Math.abs(v[at + i] - c[i]); return s / size; };
+  const keys = run('ffprobe', '-select_streams', 'v', '-show_entries', 'packet=flags', '-read_intervals', '%+#3', '-of', 'csv=p=0', video).toString().trim().split('\n').map(f => f.startsWith('K'));
+  report('the cover is the first frame, and only that one', v.length === 2 * size && far(0) < 5 && far(size) > 2 * far(0) + 2 && keys[0] && keys[1], `${far(0).toFixed(1)} from the cover, the next one ${far(size).toFixed(1)}, key frames: ${keys.slice(0, 3)}`);
 }
 
 export const report = (name, ok, more = '') => { console.log(`${ok ? '✓' : '✗'} ${name}${more ? '  ' + more : ''}`); if (!ok) process.exitCode = 1; };
