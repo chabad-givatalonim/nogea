@@ -20,27 +20,6 @@ a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 .back .btn { flex: none; }
 .done img.show { height: min(70vh, 640px); border-radius: 18px; }
 
-/* the management window, and the drawing of the one step on GitHub that cannot be filled in ahead */
-#b-own { flex-wrap: wrap; justify-content: flex-start; }
-#b-own[hidden] { display: none; }
-#b-own .grow { flex: 1 0 100%; color: #8a5a10; }
-.n-to b { color: inherit; }
-#g-save { width: 100%; margin: 16px 0 8px; }
-.how { padding-inline-start: 22px; }
-.how li { margin: 0 0 14px; }
-.how .btn { margin-top: 6px; }
-.how .n-row { margin-top: 6px; flex-wrap: nowrap; }
-.how input { flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
-.how .n-row .btn { margin: 0; }
-.gh { position: relative; display: grid; grid-template-columns: 1fr 30px; align-items: center; gap: 7px 8px; margin-top: 8px; padding: 14px; border: 1px solid #d1d9e0; border-radius: 10px; background: #fff; color: #1f2328; font: 14px/1.4 system-ui, sans-serif; }
-.gh > b, .gh > span:not(.on) { grid-column: 1 / 3; }
-.gh span::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; border: 1.5px solid #818b98; border-radius: 50%; vertical-align: -2px; box-sizing: border-box; }
-.gh .on { font-weight: 600; }
-.gh .on::before { border: 4.5px solid #0969da; }
-.gh em { justify-self: start; margin-inline-start: 22px; padding: 4px 12px; border: 1px solid #d1d9e0; border-radius: 6px; background: #f6f8fa; font-style: normal; }
-.gh em.pick { background: #fff; overflow-wrap: anywhere; }
-.gh i::before { content: attr(data-n); display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--hi); color: var(--navy); font: 700 15px/26px "Rubik", sans-serif; text-align: center; }
-
 @media (max-width: 760px) {
   input, textarea, select { font-size: max(16px, 1em); }                       /* with smaller letters an iPhone enlarges the whole page when a field is touched */
   #top { height: 58px; gap: 4px; padding: 0 10px; }

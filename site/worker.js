@@ -298,7 +298,6 @@ const upload = args => turn = turn.catch(() => {}).then(async () => {           
 async function start({ role = 'engine', most } = {}) {
   const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); }, ear = role === 'ear';
   const files = Promise.all([...(ear ? LISTEN : ENGINE).map(f => 'engine/' + f), ...(ear ? ['vocab.txt.gz'] : ASSETS).map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
-  const settings = ear || web(HERE + 'settings.json', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').catch(() => '');
   const doors = bytes('site/site.py'), heavy = (ear ? startEar() : startFFmpeg().then(c => { core = c; })).then(() => mark(ear ? 'model' : 'ffmpeg'));
   py = await loadPyodide({
     indexURL: HERE + 'lib/pyodide/', packages: ear ? ['numpy'] : ['numpy', 'pillow'], stdout: s => console.log(s), stderr: s => console.warn(s),
@@ -320,7 +319,6 @@ async function start({ role = 'engine', most } = {}) {
     await disk.open();
     await room();
     site = py.pyimport('site_');
-    await general(await settings);
     site.begin(most ?? 60);
     took.kept = !!(disk.dir && disk.db);
   }
@@ -332,10 +330,6 @@ async function start({ role = 'engine', most } = {}) {
     self.caches?.keys().then(all => all.filter(k => k.startsWith('nogea-') && k !== LIB).forEach(k => caches.delete(k)), () => {});       // files of an older version
   }
   return took;
-}
-/** What holds for every device, and the logo files that it names. files: those that the site itself does not show yet */
-async function general(text, files = {}) {
-  for (const f of await python('general', text)) await (files[f]?.arrayBuffer().then(b => new Uint8Array(b)) ?? bytes('settings/' + f)).then(b => put(py.FS, '/data/general/' + f, b), e => console.warn(String(e)));
 }
 /** Two tabs would write over each other's work */
 const alone = () => new Promise((ok, no) => navigator.locks ? navigator.locks.request('nogea', { ifAvailable: true }, l => { if (!l) return void no(new Error('open')); ok(); return new Promise(() => {}); }) : ok());
@@ -365,10 +359,6 @@ const DO = {
   /** What takes room on this device, and freeing the room of one video */
   shelf: () => python('shelf'),
   async clear({ id }) { await python('clear', id); await disk.save(); await room(); },
-  /** The logo and details: those of this device, back to those of everybody, and what was just saved for everybody */
-  own: () => python('own'),
-  async follow() { await python('follow'); await disk.save(); },
-  async adopt({ text, files }) { await general(text, files); await python('follow'); await disk.save(); },
   /** The big files of the transcriber, ahead of the first clip */
   async ahead() { if (await self.caches?.open(LIB).then(c => c.match(HERE + 'lib/ear/ear.bin')).catch(() => null)) return; await bytes('lib/ear/ear.bin'); },
   put: ({ path, data }) => put(py.FS, path, data),
