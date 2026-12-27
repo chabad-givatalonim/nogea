@@ -25,6 +25,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#drop')?.onclick);
   await shot('first');
   await files(() => tap('#drop'), clip);
+  page.evaluate(() => call('/api/settings', { pics: false })).catch(() => { });              // here the person brings the pictures. Those that the site puts in are in pictures.mjs
   await page.waitForFunction(() => window.S?.screen ?? (typeof S !== 'undefined' && S.screen), null, { timeout: 60000 }).catch(() => { });
   console.log('  engine ready', at());
   await page.waitForFunction(() => typeof S !== 'undefined' && S.screen === 'wait', null, { timeout: 60000 });
@@ -145,7 +146,7 @@ try {
   await shot('again');
   report('still there after a reload', await page.evaluate(() => S.state.projects.length === 1 && S.state.projects[0].status === 'done'));
 } catch (e) { if (e !== 0) { await shot('stopped').catch(() => { }); report('the path', false, String(e?.message ?? e).slice(0, 700)); } } finally {
-  report('nothing goes out', !out.length, out.slice(0, 5).join(' '));
+  report('with pictures turned off nothing goes out', !out.length, out.slice(0, 5).join(' '));
   report('nothing is missing', !bad.length, bad.slice(0, 8).join(' | '));
   await b.close();
 }

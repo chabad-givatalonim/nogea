@@ -6,8 +6,8 @@ body { height: var(--h, 100dvh); -webkit-text-size-adjust: 100%; }
 button, .btn, summary { touch-action: manipulation; }
 a.btn { display: inline-block; text-decoration: none; border-radius: 12px; }
 
-/* only in the computer program: folders, melodies from Drive, pictures from a service, the skill file */
-[data-do="folder"], [data-do="raw"], #mode, .home .note, #m-dir, #m-q, #m-hits, #p-mus h4:has([for="m-q"]), .br:has(#b-skill), #modal .opt:has([name="mode"]), #modal .opt:has(#s-pics), #modal hr:has(+ .opt), #acc { display: none; }
+/* only in the computer program: folders, melodies from Drive, the account of a picture service, the skill file */
+[data-do="folder"], [data-do="raw"], #mode, .home .note, #m-dir, #m-q, #m-hits, #p-mus h4:has([for="m-q"]), .br:has(#b-skill), #modal .opt:has([name="mode"]), #modal hr:has(+ .opt), #acc, #faster { display: none; }
 
 #pic { position: absolute; inset: 0; width: 100%; height: 100%; }
 .phone #corner, .phone #ecard, .phone #elogo { display: none; }

@@ -42,7 +42,7 @@ try {
   await page.evaluate(() => closeModal());
   for (const [t, k] of [['המילון שלי', 'dict'], ['הגדרות', 'settings'], ['לוגו ופרטים', 'brand']]) { await press(t); await page.waitForTimeout(500); await shot(k); await page.evaluate(() => closeModal()); }
   const pics = await page.evaluate(() => S.state.settings);
-  report('pictures from the internet stay off, and every video waits for a look', pics.pics === false && pics.mode === 'review', JSON.stringify(pics));
+  report('pictures are put in, and every video waits for a look', pics.pics === true && pics.mode === 'review', JSON.stringify(pics));
   report('nothing went out by itself', !out.length, out.join(' '));
 } catch (e) { report('stopped', false, String(e.stack ?? e).split('\n').slice(0, 3).join(' ')); await shot('stopped').catch(() => {}); }
 await b.close();

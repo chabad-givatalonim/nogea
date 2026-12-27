@@ -35,7 +35,7 @@ Then the main path: choose a clip, wait, review, download or share. **Keep the p
 - Threads cannot start. `ThreadPoolExecutor` in `w_ear.main` and in `compose.Ahead`, and `threading.Thread` in `engine.start` and `chat.Busy`, need a stand-in that does the work at once. Never call `Engine.start()`: call the steps one after the other, as `chat.py` does.
 - `common.run_worker` starts other Python processes. Call the functions of `w_ear` and `w_faces` directly.
 - `lzma` may need its own Pyodide package.
-- `net.py`, `services.py`, `drive.py` and the maker in `pictures.py` go out to the internet. The site never does: keep pictures "off" in the settings, so that the person gets the list of moments and brings files.
+- `drive.py` goes out to the internet, and the site never uses it. `net.py`, `services.py` and the maker in `pictures.py` do run here, because the owner wants the site to make pictures too (27 December 2026). Python cannot wait for an answer, so a request goes through `need("fetch")` in `site/site.py`, and the same round starts again with the answer in its hand. There is no account on the site: the quick painter is an open demonstration that gives each visitor a few pictures a day, and after it the volunteers of AI Horde paint. No clips are made.
 - Not relevant on a site: `/api/open-raw`, `/api/open-music`, `/api/go`, `/api/brand/skill`, `/api/account`, opening folders. Hide those buttons.
 
 ### Libraries
@@ -67,7 +67,7 @@ A newer `source.zip` in the repository means that the engine changed: unpack it 
 - Accurate Hebrew transcription, on the device.
 - Captions: right to left, readable on a phone, keywords highlighted. **Each caption is one unit of meaning**: never split a phrase, never join two sentences.
 - One simple place to correct words and line division. Enter = a new caption. Corrections are saved by themselves and are never overwritten. Corrected words are learned for the next videos. Nothing is transcribed again after a correction.
-- Pictures and clips that match exactly what is said at that moment, in gentle motion. Video is better than a picture. No generic text animation. The site proposes a list of moments with a description of a picture for each, and places the files that the person gives.
+- Pictures and clips that match exactly what is said at that moment, in gentle motion. Video is better than a picture. No generic text animation. The site proposes a list of moments with a description of a picture for each, puts pictures in by itself as the computer program does, and places the files that the person gives.
 - Accuracy: the Temple looks like the Temple in Jerusalem, and the Tabernacle like the Tabernacle.
 - People in the pictures are ordinary people of the general public, of all ages, in modest everyday clothes. No Haredi or Hasidic look unless a specific figure is meant, such as a chassid or a rabbi. The videos are for everyone, within Chabad's standards, and gently bring people closer to Torah and mitzvot, so viewers should see someone like themselves.
 - An option, **on by default**: every man and boy in a picture has some head covering, from a kippah to a tarboosh, that fits the place, the weather and the period. **The rule is about Jews only.** Figures of gentiles (Pharaoh, Egyptians, Greeks, Romans and others) are dressed as fits the person, the place and the period, and nothing is added to them. `people.py` holds all of it. In the catalogues (`scenes.py`, `knowledge.py`) the covering stands in square brackets beside the person, so every description goes through `people.dress` before it is shown, copied or sent.
@@ -85,7 +85,7 @@ A newer `source.zip` in the repository means that the engine changed: unpack it 
 ## Hard limits
 
 - No paid service and no API that can start to cost money.
-- Clips, sound and transcripts never leave the device. No analytics, and no request to any other site while editing: code, fonts, model and logos are all served from here.
+- Clips, sound and transcripts never leave the device. No analytics, and no request to any other site while editing: code, fonts, model and logos are all served from here. The only exception is a new picture: its description, and nothing else, goes to the free services in `services.py`. That can be turned off in "הגדרות".
 - This repository is public. Never commit clips, recordings, personal names, email addresses, notes or anyone's learned words.
 - The melodies the owner uses are recordings by artists, so none are bundled.
 - Picture descriptions never ask for the Rebbe or any real person.
@@ -137,6 +137,7 @@ A message with such notes may arrive in a session that works on this repository.
 ## Tests
 
 - The four proofs above, kept as scripts. The rules themselves need no comparison tests: it is the same code.
+- No test reaches the free picture services. What they answer is made up in `tests/pictures.mjs`.
 - The whole path in headless Chrome, at phone size too, on a made-up clip with speech. Check the output with ffmpeg: length, sync of picture and sound, loudness, that the last frame shows both logos. Look at the frames with your own eyes.
 - **The owner's real clips are not here, on purpose.** Before the site is called ready, the owner tries one real clip on a real phone. Until then say plainly that this has not been checked.
 

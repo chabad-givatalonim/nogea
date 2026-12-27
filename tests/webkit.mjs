@@ -25,6 +25,7 @@ async function drive() {
     let hand = null;                                            // what is chosen the next time that the page asks for a file
     HTMLInputElement.prototype.click = function () { if (this.type !== 'file' || !hand) return touch.call(this); Object.defineProperty(this, 'files', { value: [hand], configurable: true }); hand = null; this.dispatchEvent(new Event('change', { bubbles: true })); };
     uploadRaw([await file('/__clip', document.documentElement.dataset.clip, 'video/quicktime')]);
+    call('/api/settings', { pics: false }).catch(() => { });              // no test reaches the free picture services
     if (document.documentElement.dataset.loud) setInterval(() => { const p = S.state?.projects[0]; say('log', `${p?.status} ${p?.stage} ${Math.round(100 * p?.progress)}%`); }, 2000);
     await until('the review', () => { const p = S.state.projects[0]; if (p?.status === 'error') throw new Error('it says: ' + p.error); return S.screen === 'edit' && S.pv && S.data.scene; });
     await wait(2500);

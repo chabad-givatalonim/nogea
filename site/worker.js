@@ -135,6 +135,25 @@ const close = clips => clips.forEach(c => c.input.dispose());
 
 const BRING = {
   async save() {},                                           // python() has just done it
+  /** A picture of the site's own shelf */
+  async shelf({ file, to }) { put(py.FS, to, await bytes('shelf/' + file)); },
+  /** What a free picture service is asked: the only thing that goes out of this device, and there is nothing in it but the description of a picture (pictures.py, services.py).
+      until: the answer comes in a stream, and this is its end */
+  async fetch({ url, data, headers, method, timeout, wait, until }) {
+    const body = data == null ? undefined : Uint8Array.from(data, c => c.charCodeAt(0));
+    if (wait) await new Promise(ok => setTimeout(ok, 1000 * wait));
+    for (let again = method === 'GET' ? 2 : 1; ;) {
+      const was = left;
+      try {
+        const r = await web(url, { method, headers, body, signal: AbortSignal.timeout(1000 * timeout), ...QUIET });
+        return void site.answered(r.status, until ? await some(r.body, until) : new Uint8Array(await r.arrayBuffer()));
+      } catch (e) {
+        console.warn('no answer:', new URL(url).host, String(e));
+        if (hidden) await new Promise(ok => waiting.push(ok));                             // a phone cuts the connection when another app is opened
+        if (!--again || left === was) return void site.answered(0, new Uint8Array());
+      }
+    }
+  },
   ffmpeg: () => another(),
   async clip({ path }) {
     const [c] = await clipsOf([{ file: path, cx: 0.5 }]), n = Math.round((c.end - c.t0) * 30);
@@ -173,6 +192,18 @@ const BRING = {
     made.set(key, file instanceof File ? Object.assign(file, { big }) : file);
   },
 };
+const QUIET = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
+/** A stream, up to the end of the line that holds this word */
+async function some(stream, word) {
+  const read = stream.getReader(), text = new TextDecoder(), parts = [];
+  for (let all = '', p; !(p = await read.read()).done;) {
+    parts.push(p.value);
+    all += text.decode(p.value, { stream: true });
+    if (all.indexOf('\n', all.indexOf(word) + 1 || all.length) > 0) break;
+  }
+  read.cancel().catch(() => {});
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
 async function picture(key) {
   const s = site.shot(key), [png, x, y] = s.toJs();
   s.destroy();
@@ -241,7 +272,22 @@ function go() {
   more = true;
   work ??= (async () => {
     while (more) { more = false; await python('step'); await disk.save(); }
-  })().catch(e => console.error(String(e?.stack ?? e))).finally(() => { work = null; tell('idle'); });
+  })().catch(e => console.error(String(e?.stack ?? e))).finally(() => { work = null; tell('idle'); paint(20); });
+}
+// Pictures are made one after the other, between the answers to the screen, and wait while a clip is listened to or a video is written
+let brush = 0, wet = false, sooner = false;
+function paint(ms) {
+  if (wet) return void (sooner = true);
+  clearTimeout(brush);
+  brush = setTimeout(async () => {
+    if (work) return;                                        // go() calls again when it is done
+    wet = true;
+    const next = await python('draw').catch(e => { console.error(String(e?.stack ?? e)); return 60; });
+    await disk.save();
+    wet = false;
+    if (sooner || next !== null) paint(sooner ? 20 : 1000 * next);
+    sooner = false;
+  }, ms);
 }
 let soon = 0;
 function previews(ms) {
@@ -298,6 +344,7 @@ const upload = args => turn = turn.catch(() => {}).then(async () => {           
 async function start({ role = 'engine', most } = {}) {
   const t0 = performance.now(), took = {}, mark = k => { took[k] = Math.round(performance.now() - t0); }, ear = role === 'ear';
   const files = Promise.all([...(ear ? LISTEN : ENGINE).map(f => 'engine/' + f), ...(ear ? ['vocab.txt.gz'] : ASSETS).map(f => 'assets/' + f)].map(async f => [f, await bytes('source/' + f)]));
+  const ready = ear || web(HERE + 'shelf/shelf.json', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').catch(() => '');
   const doors = bytes('site/site.py'), heavy = (ear ? startEar() : startFFmpeg().then(c => { core = c; })).then(() => mark(ear ? 'model' : 'ffmpeg'));
   py = await loadPyodide({
     indexURL: HERE + 'lib/pyodide/', packages: ear ? ['numpy'] : ['numpy', 'pillow'], stdout: s => console.log(s), stderr: s => console.warn(s),
@@ -308,7 +355,8 @@ async function start({ role = 'engine', most } = {}) {
   put(py.FS, '/nogea/ffmpeg', new Uint8Array());
   put(py.FS, `${HOME}/engine/site_.py`, await doors);
   py.registerJsModule('browser', {
-    ffmpeg, decoder, network, table, vocab: () => net.vocab, tell: (what, json) => tell(what, JSON.parse(json)), free: () => free, thumb: () => thumb,
+    ffmpeg, decoder, network, table, vocab: () => net.vocab, tell: (what, json) => tell(what, JSON.parse(json)), free: () => free, thumb: () => thumb, online: () => navigator.onLine,
+    drop(url, headers) { web(url, { method: 'DELETE', headers: JSON.parse(headers), ...QUIET }).catch(() => {}); },
     link(from, to) { const at = py.FS.analyzePath(from); if (!at.exists || !(at.object.contents instanceof Blob)) return false; lazy(py.FS, to, at.object.contents); return true; },
     made(key, path) { const b = made.get(key); if (b) lazy(py.FS, path, b, Date.now()); return !!b; },
   });
@@ -319,7 +367,7 @@ async function start({ role = 'engine', most } = {}) {
     await disk.open();
     await room();
     site = py.pyimport('site_');
-    site.begin(most ?? 60);
+    site.begin(most ?? 60, await ready);
     took.kept = !!(disk.dir && disk.db);
   }
   mark('engine');

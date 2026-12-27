@@ -170,9 +170,9 @@ class Shown(BaseException):
     """compose.render was reached only to know what the video would show."""
 
 
-def begin(most=60):
+def begin(most=60, ready="{}"):
     """The engine's modules with the browser behind their doors, and the work that was left in the middle. Called once by worker.js.
-    most: MB of a finished video."""
+    most: MB of a finished video. ready: the pictures that the site has for the ideas of the engine (shelf/shelf.json)."""
     import common                                  # first: from here on Python also finds lite/cv2.py
     import cv2
     import numpy as np
@@ -183,15 +183,20 @@ def begin(most=60):
     import builder
     import compose
     import engine
+    import knowledge
     import media
     import music
+    import net
     import paint
+    import pictures
     import project
+    import scenes
     import server
+    import services
     import stage
     import w_faces
     from common import FFMPEG, FPS, ToolError
-    common.DEFAULT_SETTINGS.update(mode="review", pics=False)               # the site never goes out for pictures
+    common.DEFAULT_SETTINGS.update(mode="review")
 
     # A clip of the work folder (master.mp4, proxy.mp4) is only a note here: which clip of the person it is. Nothing is encoded ahead
     def note(path):
@@ -447,6 +452,7 @@ def begin(most=60):
         q = copy.copy(p)
         q.set = q.soft = lambda **kw: None
         q._doc = {k: v for k, v in p.doc().items() if k != "music"}
+        q.sure = lambda m, F: bool(F.get(m.get("file") or ""))          # on the screen also a picture that was not approved yet
         peek.append(1)
         try:
             server.ENGINE._render(q)
@@ -471,13 +477,190 @@ def begin(most=60):
     add_file = project.Project.add_file
 
     def add(self, path, name, **more):
-        """The engine gives a .jpg and its small thumbnail one and the same name, and the thumbnail would take the place of the picture."""
+        """The engine gives a .jpg and its small thumbnail one and the same name, and the thumbnail would take the place of the picture. A new picture that was
+        made for the video comes as PNG, of several MB: too much for a phone."""
+        if more.get("ai") and str(path).endswith(".png"):
+            path, name = Path(path), name[:-4] + ".jpeg"
+            Image.open(path).convert("RGB").save(path, "JPEG", quality=93)
         return add_file(self, path, re.sub(r"(?i)\.jpg$", ".jpeg", name), **more)
     project.Project.set, project.Project.soft, project.Project.frames, project.run, server.full, project.Project.add_file = put, soft, frames, view, full, add
+
+    # Pictures. First the shelf of the site: for every idea that the engine offers, pictures that were made ahead and looked at. Then the free services, as in the
+    # computer program. They get the description of the picture and nothing else
+    try:
+        ready = {"site." + f: (kid, k) for kid, files in json.loads(ready).items() for k, f in enumerate(files)}
+    except (ValueError, AttributeError):
+        ready = {}
+    when, real_library, real_copy, real_use, real_store = common.LIBRARY / "site.json", *(getattr(project.Project, k) for k in ("library_for", "from_library", "use_library", "store_library"))
+
+    def fetched(f):
+        """A picture of the shelf, where Python can read it. With one more .jpg at its end: the small one, for the screen."""
+        path = Path("/nogea/shelf") / f
+        if not path.exists():
+            try:
+                need("shelf", file=f[5:] if f in ready else "small/" + f[5:-4], to=str(path))
+            except ToolError as e:
+                raise net.Offline("shelf") from e
+        return path
+
+    def library_for(self, m):
+        """What this device kept from earlier videos, and what the site has."""
+        kid, used = m.get("kid"), common.read_json(when, {}) or {}
+        he = knowledge.BY_ID[kid][3] if kid in knowledge.BY_ID else scenes.BY_ID[kid][2] if kid in scenes.BY_ID else None
+        return real_library(self, m) + [{"file": f, "name": "תמונה מהאתר.jpeg", "kind": "image", "scene": he, "plain": 1, "used": used.get(f, 0)} for f, (k, _) in ready.items() if k == kid]
+
+    def from_library(self, r, ok=None):
+        if r["file"] not in ready:
+            return real_copy(self, r)
+        kid, path = ready[r["file"]][0], fetched(r["file"])
+        rec = self.add_file(path, r["name"], lib=r["file"], kid=kid, ai=1, ok=("" if kid in pictures.PRECISE else "eyes") if ok is None else ok)          # what is exact by tradition waits for the eye of whoever makes the video
+        path.unlink()
+        return rec
+
+    def use_library(self, mid, f):
+        if f not in ready:
+            return real_use(self, mid, f)
+        rec = self.from_library({"file": f, "name": "תמונה מהאתר.jpeg"}, "user")
+        self.apply({"op": "b_file", "id": mid, "file": rec["id"]})
+        return rec
+
+    def store_library(self):
+        """A picture of the site is not kept here a second time. Only when it was last in a video, so that it does not come back week after week."""
+        F, q = self.files(), copy.copy(self)
+        ours = {m["id"]: F[m["file"]]["lib"] for m in self.doc()["broll"] if (F.get(m.get("file") or "") or {}).get("lib") in ready}
+        q._doc = dict(self.doc(), broll=[m for m in self.doc()["broll"] if m["id"] not in ours])
+        real_store(q)
+        if ours:
+            common.write_json(when, {**(common.read_json(when, {}) or {}), **{f: time.time() for f in ours.values()}})
+    project.Project.library_for, project.Project.from_library, project.Project.use_library, project.Project.store_library = library_for, from_library, use_library, store_library
+
+    # One round of the maker starts again from its beginning after every answer of a service. What was already answered is remembered until the round is over, so
+    # that nothing is ordered twice. on: a round is running now, and only then may anything go out
+    trip = SimpleNamespace(on=False, had={}, count={}, ask=None, wait=0.0, id="")
+
+    def fetch(url, data=None, headers=None, timeout=40, tries=None, method=None, limit=0, until=""):
+        if not trip.on:
+            raise net.Offline("not now")
+        what = dict(url=url, data=data and data.decode("latin-1"), headers=headers or {}, method=method or ("GET" if data is None else "POST"), timeout=timeout, until=until)
+        k = json.dumps(what, sort_keys=True)
+        n = trip.count[k] = trip.count.get(k, 0) + 1
+        if (k, n) not in trip.had:
+            trip.ask = k, n
+            need("fetch", wait=round(min(5, trip.wait), 2), **what)
+        code, b = trip.had[k, n]
+        trip.wait = 0.0
+        if not code:
+            raise net.Offline("no answer")
+        return code, b
+
+    def lines(url, timeout=300, headers=None):
+        code, b = fetch(url, None, headers, timeout, until="process_completed")
+        if code != 200:
+            raise net.Offline(str(code))
+        yield from (x.strip() for x in b.decode("utf-8", "replace").splitlines())
+
+    def answered(code, b):
+        trip.had[trip.ask] = code, b.to_bytes()
+
+    def pause(s):
+        trip.wait += s                             # nobody stands still here: the browser waits before it asks
+    crowd, line = services._crowd, {}
+
+    def volunteers(path, data=None, method=None):
+        code, j = crowd(path, data and dict(data, r2=False), method)          # r2: the picture itself in the answer, and not an address at one more company
+        if j.get("queue_position"):                # how long it still takes: by how fast this order has moved up so far. The times of the service itself are for people with an account
+            now, at = time.time(), j["queue_position"]
+            t, first = line.setdefault(path, (now, at))
+            j["wait_time"] = at * (now - t) / (first - at) if first > at else at / 1.2          # 1.2 places a second: measured on 27 December 2026
+        return code, j
+    services._crowd = volunteers
+    services.crowd_drop = lambda rid: browser.drop(services.CROWD + "generate/status/" + rid, json.dumps(services.CROWD_HEAD))
+    services.paint = lambda prompt, seed: services.space_still(prompt)
+    services.time = SimpleNamespace(time=time.time, strftime=time.strftime, gmtime=time.gmtime, sleep=pause)
+    services.uuid = SimpleNamespace(uuid4=lambda: SimpleNamespace(hex=trip.id))
+    net.fetch, net.lines, net.online = fetch, lines, browser.online
+
+    class Maker(pictures.Maker):
+        """There is no account here. The quick painter is an open demonstration that gives every visitor a few pictures a day, and when they are used up the
+        volunteers paint. Nobody but the person judges a new picture."""
+
+        def painter(self):
+            return not services.resting("spaces") and any(not services.resting(r[0]) for r in services.STILLS)
+
+        @staticmethod
+        def shelf(p, m, fresh):
+            """A picture that is here at once and was looked at is better than a new one. New ones come when it was in a video lately and the quick painter is awake."""
+            here = {f.get("lib") for f in p.files().values()}
+            row = next((r for r in p.shelf(m) if r["file"] not in here), None)
+            return row if row and (not fresh or m.get("kid") in pictures.PRECISE or time.time() - row.get("used", 0) > 30 * 86400) else None
+
+        @staticmethod
+        def crowded(j):
+            j.update(st="fail", rid=None, why=["השירותים החינמיים עמוסים עכשיו"])
+            return True
+
+        def still(self, p, m, j, auto=False):
+            did = super().still(p, m, j, auto)
+            if j["st"] == "asked" and "eta" in j:
+                del j["eta"]
+                j["left"] = 0                      # nobody knows yet
+            elif j["st"] == "asked" and j["left"] + time.time() - j["t"] > 1.3 * services.CROWD_LIFE:          # it would be deleted there before its turn comes: better to say so
+                services.crowd_drop(j["rid"])
+                return self.crowded(j)
+            return did
+
+        def stopped(self, p, j, e, had):
+            if e.text == "expired" and time.time() - j["t"] < 1.3 * services.CROWD_LIFE:          # this page was open all the time, and the line was too long
+                return self.crowded(j)
+            return super().stopped(p, j, e, had)
+
+        def clip(self, p, m, j, auto=False):
+            j["st"] = "done"                       # no clips are made here: one takes the whole day's share, and a picture moves gently as it is
+            return True
+
+        def again(self, p, mid, new=False):
+            """Another picture: the next one of the shelf, for as long as there is one that was not in this video yet."""
+            m = next(x for x in p.doc()["broll"] if x["id"] == mid)
+            row = None if new else self.shelf(p, m, False)
+            if not row:
+                return super().again(p, mid, new)
+            rec = p.from_library(row)
+            super().again(p, mid)                  # an order that waits is cancelled
+            j = p.pics()["jobs"][mid]
+            j.update(st="done", still=rec["id"])
+            p.place_ai(mid, rec["id"], j.pop("old", None))
+            p.save_pics()
+
+        def draw(self):
+            """One round. The answer: after how many seconds to come again, or None when nothing waits."""
+            if not common.settings()["pics"]:
+                return None
+            if not trip.id:
+                trip.id, trip.had = os.urandom(6).hex(), {}
+            trip.on, trip.count, trip.wait = True, {}, 0.0
+            try:
+                if time.time() >= self.dark:
+                    for p in self._projects():
+                        if self.step(p):
+                            trip.id = ""           # this round is over
+                            return 0
+                    self.lost = False
+            except net.Offline as e:
+                self.dark, self.lost = time.time() + 45, True
+                common.log("pictures: offline", e)
+            except Exception:  # noqa: BLE001 – a picture is an addition, and never stops anything
+                self.dark, self.lost = time.time() + 60, False
+                common.log_exc("pictures")
+            finally:
+                trip.on = False
+            trip.id = ""
+            due = [j.get("next", 0) for p in self._projects() for _, j in self.wanted(p)]
+            return max(1, self.dark - time.time(), min(due) - time.time()) if due else None
 
     class Engine(engine.Engine):
         def __init__(self):
             super().__init__()
+            self.maker = Maker(self)
             self.job, self.high, self.last = None, 0, None
             self.cv.wait = lambda timeout=None: setattr(self, "stop", True)          # the list is empty: _loop ends instead of waiting
 
@@ -626,6 +809,8 @@ def begin(most=60):
             pass
 
         def send_file(self, path, cache=None):
+            if Path(path).name[:-4] in ready:
+                path = fetched(Path(path).name)
             if not Path(path).is_file():
                 return self.send(404, {"error": "לא נמצא"})
             self.code, self.file = 200, str(path)
@@ -668,7 +853,7 @@ def begin(most=60):
     E.stop = True                                  # its endless loops end at once: step() does the work
     E.start()
     E.stop = False
-    globals().update(step=E.step, previews=E.previews, going=lambda: E.job in E.q, request=request, arrived=arrived, heard=heard, shelf=shelf, clear=clear, known=known, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
+    globals().update(step=E.step, previews=E.previews, draw=E.maker.draw, answered=answered, going=lambda: E.job in E.q, request=request, arrived=arrived, heard=heard, shelf=shelf, clear=clear, known=known, brought=brought, shot=shot, note=lambda path: json.dumps(note(path)),
                      clip=lambda src, info: keep(("clip", src, os.stat(src).st_size), json.loads(info)) and None, anim=lambda: str(stage.logo_file("anim") or ""))
 
 

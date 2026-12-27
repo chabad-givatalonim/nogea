@@ -26,7 +26,9 @@ export function serve(port = 0, extra = {}) {
 
 export async function open({ page: opts = {}, extra } = {}) {
   const { chromium } = createRequire(import.meta.url)('playwright');
-  const server = await serve(0, extra), chrome = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'], env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+  // No test reaches the free picture services: for the browser there is nothing out there. What they answer is made up in pictures.mjs
+  const far = process.env.SITE ? [] : ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'];
+  const server = await serve(0, extra), chrome = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', ...far], env: { ...process.env, LC_ALL: 'C.UTF-8' } });
   const context = await chrome.newContext(opts), page = await context.newPage();
   page.on('console', m => (m.type() === 'error' || process.env.LOUD) && console.log('  [page]', m.text().slice(0, 600)));
   page.on('pageerror', e => console.log('  [page error]', String(e).slice(0, 600)));
