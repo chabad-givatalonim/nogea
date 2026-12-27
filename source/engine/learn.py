@@ -131,12 +131,20 @@ def _punct_like(old_last, new):
     return new + (old_last[i + len(core):] if core else "")
 
 
+def _only_prefix(e, heard):
+    """התיקון הוא אות שימוש שחסרה ("עוד" ל"לעוד"), או שהמילה שנשמעה כבר כתובה בו: אין מה לתקן, ו"לעוד" לא הופך ל"ללעוד"."""
+    w, r = norm(e["wrong"].split()[0]), [norm(x) for x in e["right"].split()]
+    return heard in r or (r[0] != w and r[0].endswith(w) and all(x in PREFIX for x in r[0][:-len(w)]))
+
+
 def apply(toks, common=None):
     """מחיל את המילון על מילים חדשות. מחזיר (מילים, רשימת הצעות {index: הצעה}).
     מתקן לבד כשזה בטוח: המילה השגויה אינה מילה רגילה, או שההקשר זהה. אחרת – רק מציע,
     כדי ששינוי ניסוח ("לא" ל"אל") לא יתחיל להחליף מילים נכונות בסרטונים הבאים."""
     common = common or (lambda w: False)
     E = entries()
+    with _lock:
+        gone = {_key(x) for x in _load()["removed"]}          # גם צורה שנשמעה עם אות שימוש והמשתמש ביטל את התיקון שלה
     by_len = sorted({len(k.split()) for k in E}, reverse=True)
     out, tips, i, n = [], {}, 0, len(toks)
     while i < n:
@@ -147,11 +155,13 @@ def apply(toks, common=None):
             ns = [norm(t["t"]) for t in toks[i:i + L]]
             pre = ""
             e = E.get(" ".join(ns))
-            if not e:
+            if not e and " ".join(ns) not in gone:
                 # גם עם אות שימוש: "ורשי", "שרשי"
                 for c in (1, 2):
                     if len(ns[0]) - c >= 3 and all(x in PREFIX for x in ns[0][:c]):
                         e = E.get(" ".join([ns[0][c:]] + ns[1:]))
+                        if e and _only_prefix(e, ns[0]):
+                            e = None
                         if e:
                             pre = ns[0][:c]
                             break
@@ -174,6 +184,10 @@ def apply(toks, common=None):
             i += L
             continue
         right = (pre + e["right"]).split()
+        while len(right) > 1 and out and norm(right[0]) == norm(out[-1]["t"]):          # המילה שהתיקון מוסיף כבר נשמעה הפעם
+            del right[0]
+        while len(right) > 1 and norm(right[-1]) == after:
+            del right[-1]
         a, b = T[0]["a"], T[-1]["b"]
         w = [max(1.5, len(norm(x))) for x in right]
         acc = 0.0

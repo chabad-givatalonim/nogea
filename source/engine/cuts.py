@@ -4,12 +4,14 @@ import numpy as np
 
 import speech
 from common import FPS
-from hebrew import (REDUPLICATION, SELF_TALK, SELF_TALK_CORE, STOP, ends_sentence, is_cutoff, is_filler, norm, similar)
+from hebrew import (HANGING, REDUPLICATION, SELF_TALK, SELF_TALK_CORE, STOP, STRONG_HANGING, ends_sentence, is_cutoff, is_filler, norm, similar)
 
 RED = {norm(w) for w in REDUPLICATION}
 TALK = {norm(w) for w in SELF_TALK}
 TALK_CORE = {norm(w) for w in SELF_TALK_CORE}
 STOPN = {norm(w) for w in STOP}
+HANG = {norm(w) for w in HANGING}
+OPEN = {norm(w) for w in STRONG_HANGING | set("שהם שהוא שהיא שהן שזה שאני שאתה שאנחנו שאתם שיש שאין".split())}          # משפט לא יכול להיגמר בהן
 
 WHY = {"filler": "היסוס", "retake": "טייק כפול", "stutter": "גמגום", "abandoned": "משפט שלא הושלם", "selftalk": "הערה לעצמי",
        "quiet": "דיבור חלש ברקע", "user": "הוצאת מהסרטון"}
@@ -149,7 +151,7 @@ def find_cuts(toks, med_level=-20.0):
             cov, reach = coverage(A, seq[j: j + int(1.6 * L) + 5])
             if blur and (cov < 0.9 or reach > L + 1):
                 continue
-            cut_end = is_cutoff(seq[j - 1]["t"])
+            cut_end = is_cutoff(seq[j - 1]["t"]) or nn[j] == nn[i][:1] + nn[i]          # "שלחו למי ש- שלחו" נכתב "שלחו למי ששלחו"
             done = ends_sentence(seq[j - 1]["t"]) and not cut_end
             ok = False
             # "...לערבב את השטן. השטן הוא לא טיפש": סוף של משפט והתחלה של הבא, לא חזרה.
@@ -202,6 +204,14 @@ def find_cuts(toks, med_level=-20.0):
             for k in range(i, j):
                 why[k] = "retake"
 
+    # התחלה שננטשה ונאמרה מיד מחדש בסדר אחר: "שלחו לפני..." ואחריו "שלחו למי שעומד לפני משהו קשה"
+    ph = _phrases(toks, why)
+    for (i, j), (a, b) in zip(ph, ph[1:]):
+        A, B = ([norm(t["t"]) for t in toks[x:y]] for x, y in ((i, j), (a, b)))
+        if 2 <= j - i <= 4 < b - a and A[-1] in HANG and not ends_sentence(toks[j - 1]["t"]) and similar(A[0], B[0]) >= 0.9 and _within(A, B):
+            for k in range(i, j):
+                why[k] = "retake"
+
     # משפט שנקטע ("שלחו את זה למי ש...") ואחריו הפסקה – הכרעה בשלב הבא
     for i, j in _phrases(toks, why):
         if j >= n:
@@ -211,12 +221,22 @@ def find_cuts(toks, med_level=-20.0):
             continue
         last = toks[j - 1]
         nxt = next((k for k in range(j, n) if why[k] is None), None)
-        if nxt is None or not is_cutoff(last["t"]):
+        if nxt is None:
+            continue
+        # גם בלי שלוש נקודות: "שלחו את זה למי שהם", הפסקה, "תעבירו למי ש..."
+        left = norm(last["t"]) in OPEN and not ends_sentence(last["t"]) and any(len(norm(t["t"])) > 2 and norm(t["t"]) == norm(u["t"]) for t in toks[i:j - 1] for u in toks[nxt:nxt + 3])
+        if not is_cutoff(last["t"]) and not left:
             continue
         pause = toks[nxt]["a"] - last["b"]
         if pause >= 0.5 and j - i <= 12:
             doubts.append({"kind": "abandoned", "i": i, "j": j, "next": nxt, "pause": round(pause, 2)})
     return why, doubts
+
+
+def _within(A, B):
+    """כל המילים של A נאמרות שוב ב-B, באותו סדר."""
+    rest = iter(B)
+    return all(any(similar(a, b) >= 0.85 for b in rest) for a in A)
 
 
 def _phrases(toks, why):

@@ -78,7 +78,7 @@ def _ff(args):
 
 
 def measure(path):
-    err = _ff(["-i", path, "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
+    err = _ff(["-i", path, "-vn", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
     s = err[err.rfind("Summary:"):]
     get = lambda k: float(re.search(k + r":\s*(-?[\d.]+|-inf)", s).group(1).replace("-inf", "-99"))
     return {"lufs": get("I"), "lra": get("LRA"), "peak": get("Peak")}

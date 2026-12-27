@@ -806,6 +806,7 @@ function tunesIn(r) { Object.assign(M, r); if (S.screen === "edit" && S.tab === 
 /* מה נבחר לסרטון הזה: עוצמה, מאיפה להתחיל, והאם לשמור לסרטונים הבאים */
 function nowCard() {
   const m = music(), box = $("#m-now"), b = S.data.timeline.bed, U = M.usual, same = m && U && U.name === m.name;
+  if (!box) return;          // הלשונית עוד לא נפתחה
   const quiet = U && M.quiet ? `<p class="help">בימי ${esc(M.quiet)} המערכת לא מוסיפה מנגינה לבד. אפשר לבחור כאן בכל זאת.</p>` : "";
   const html = !m ? `<div class="mk">בסרטון הזה אין מנגינה. אפשר לבחור אחת מכאן, והיא תתנגן בשקט מתחת לדיבור ותיגמר יחד איתו.${U ? `<p class="help keep"><span>המנגינה הקבועה לסרטונים הבאים: <b><bdi>${esc(U.title)}</bdi></b></span><button class="btn small ghost" data-t="stop">בטל</button></p>` : ""}${quiet}</div>`
     : `<div class="mk tune"><div class="hd"><b>♪ <bdi>${esc(byName(m.name))}</bdi></b><span>${b && b.err ? `<em>${esc(b.err)}</em>` : b && !b.file ? `<i class="spin"></i>מכין…` : ""}</span><button class="btn small navy" data-t="hear">▶ לשמוע עם הסרטון</button><button class="btn small ghost" data-t="none">בלי מנגינה</button></div>
@@ -860,6 +861,7 @@ function choose(f) { hush(); V.pause(); S.hear = true; M.wave = null; S.data.doc
 const tunRow = (k, name, sub, on, album, calm) => `<div class="tun ${on ? "sel" : ""}"><button class="icon" data-p="${esc(k)}" title="להאזין">▶</button><span class="nm"><bdi>${esc(name)}</bdi><small>${album == null ? esc(sub) : `<button data-d="${album}"><bdi>${esc(sub)}</bdi></button>${calm ? " · בלי שירה" : ""}`}</small></span>${on ? `<b class="ok">✓ נבחרה</b>` : `<button class="btn small" data-c="${esc(k)}">בחר</button>`}</div>`;
 function tuneList() {
   const box = $("#m-list"), m = music(), R = M.rows;
+  if (!box) return;
   const html = !R ? `<p class="help">טוען…</p>` : !R.length ? `<p class="help">התיקייה "${esc(M.folder)}" עוד ריקה.</p>` : R.map(r => tunRow(r.f, r.name, [r.dir, r.dur ? clock(r.dur) : ""].filter(Boolean).join(" · "), m && m.name === r.f)).join("");
   if (box.dataset.h === html) return;
   box.dataset.h = html; box.innerHTML = html;

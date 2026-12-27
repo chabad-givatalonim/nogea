@@ -11,7 +11,7 @@ const MODULES = ['audio', 'brand', 'builder', 'captions', 'common', 'compose', '
   'learn', 'lexicon', 'media', 'moments', 'music', 'net', 'notes', 'paint', 'people', 'pictures', 'project', 'scenes', 'server', 'services', 'speech', 'stage', 'texts', 'w_ear', 'w_faces'];
 const ENGINE = [...MODULES.map(m => m + '.py'), 'lite/cv2.py', ...['__init__', 'dates', 'gematria', 'hebrewcal', 'parshios', 'utils'].map(m => `lite/pyluach/${m}.py`), 'web/stage.css', 'web/stage.js'];
 const ASSETS = ['fonts/Rubik.ttf', 'fonts/Heebo.ttf', 'logos/nogea.png', 'logos/chabad.png', 'logos/nogea.mp4', 'vocab.txt.gz', 'mtcnn.npz'];
-const LISTEN = ['captions', 'common', 'ear', 'hear', 'hebrew', 'learn', 'lexicon', 'media', 'speech', 'w_ear'].map(m => m + '.py');
+const LISTEN = ['brand', 'captions', 'common', 'cuts', 'ear', 'hear', 'hebrew', 'knowledge', 'learn', 'lexicon', 'media', 'moments', 'people', 'scenes', 'speech', 'texts', 'w_ear'].map(m => m + '.py');
 const HOME = '/nogea/source', FOLDERS = { NOGEA_DATA: '/data', NOGEA_SHARED: '/data', NOGEA_RAW: '/raw', NOGEA_OUT: '/out', NOGEA_MUSIC: '/tunes' };
 
 let py = null, core = null, site = null, disk = null;

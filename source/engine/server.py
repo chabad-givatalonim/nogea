@@ -22,7 +22,7 @@ import notes
 import project
 import services
 import stage
-from common import DATA, FONTS, LIBRARY, MUSIC_DIR, RAW_DIR, VIDEO_EXT, WEB, ToolError, log, log_exc, safe_name, save_settings, settings
+from common import DATA, FONTS, LIBRARY, LIGHT, MUSIC_DIR, RAW_DIR, VIDEO_EXT, WEB, ToolError, log, log_exc, safe_name, save_settings, settings
 
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".ttf": "font/ttf", ".mp4": "video/mp4",
          ".jpg": "image/jpeg", ".png": "image/png", ".ico": "image/x-icon", ".svg": "image/svg+xml",
@@ -226,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
             s, free = settings(), shutil.disk_usage(DATA).free
             return self.send(200, {"projects": [brief(p) for p in project.all_projects() if not p.state.get("hidden")], "approved": ENGINE.approved_count(),
                                    "hidden": [{"id": p.id, "name": p.name, "only": not ENGINE.footage(p)} for p in project.all_projects() if p.state.get("hidden")],
-                                   "low": round(free / 1e9, 1) if free < 4e9 else 0,
+                                   "low": round(free / 1e9, 1) if free < (1e9 if LIGHT else 4e9) else 0,          # באתר הדפדפן מקצה מעט מקום, וסרטון צריך הרבה פחות
                                    "settings": {k: s[k] for k in ("mode", "review_first", "zoom", "pics")}, "raw": RAW_DIR.name, "brand": brand.state()})
         if path == "/api/account":
             return self.send(200, account())
