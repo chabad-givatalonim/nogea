@@ -108,11 +108,14 @@ export function clipOf(clips, f) {
   return [clips[k], f];
 }
 
-/** One moment of the reel. S: the scene. see: what is ready for this moment: base {pic, clip}, roll, logo [now, next], image(key) -> {pic, x, y} */
+/** One moment of the reel. S: the scene. see: what is ready for this moment: base {pic, clip}, roll, melt [next, how much], logo [now, next], image(key) -> {pic, x, y} */
 export function paint(ctx, S, t, see) {
   const b = rollAt(S, t);
-  if (b && see.roll) put(ctx, see.roll, drift(b, ...size(see.roll), t));
-  else if (see.base) { const [k] = sourceAt(S, Math.round(t * FPS)); put(ctx, see.base.pic, view(see.base.clip, ...S.plan[k])); }
+  if (b && see.roll) {
+    const from = drift(b, ...size(see.roll), t);
+    put(ctx, see.roll, from);
+    if (see.melt?.[1]) { ctx.globalAlpha = see.melt[1]; put(ctx, see.melt[0], from); ctx.globalAlpha = 1; }
+  } else if (see.base) { const [k] = sourceAt(S, Math.round(t * FPS)); put(ctx, see.base.pic, view(see.base.clip, ...S.plan[k])); }
   for (const l of layersAt(S, t)) {
     const img = see.image(l.img), k = Math.min(1, l.fi ? (t - l.start + 1 / FPS) / l.fi : 1, l.fo ? (l.end - t) / l.fo : 1);
     if (!img || k <= 0.003) continue;
@@ -125,15 +128,20 @@ export function paint(ctx, S, t, see) {
 
 /** A picture or a clip of the person: {kind, pic} or {kind, clip}. A huge picture is made smaller once, in good quality. width: of the canvas it is for */
 export async function load(blob, kind, width = W) {
-  if (kind === 'video') return { kind, clip: await open(blob) };
+  if (kind === 'video') { const clip = await open(blob); clip.gap = 1 / ((await clip.track.computePacketStats(90)).averagePacketRate || FPS); return { kind, clip }; }
   const full = await createImageBitmap(blob), k = 1.08 * width / W * Math.max(W / full.width, H / full.height);
   if (k >= 1) return { kind, pic: full };
   const pic = await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: 'high' });
   full.close();
   return { kind, pic };
 }
-/** The time inside an added clip: a short one is slowed a little instead of standing still */
-export const inside = (b, clip, t) => { const dur = Math.max(0.1, clip.end - clip.t0), speed = Math.min(1, Math.max(0.55, (dur - 0.05) / (b.end - b.start))); return Math.max(0, t - b.start) * speed + 0.5 / FPS; };
+/** The time inside an added clip: a short one is slowed a little instead of standing still, and then each of its frames melts into the next: {at, melt} */
+export function inside(b, clip, t) {
+  const last = Math.max(0.1, clip.end - clip.t0), speed = Math.min(1, Math.max(0.55, (last - 0.05) / (b.end - b.start))), k = Math.max(0, Math.round((t - b.start) * FPS)), melt = speed < 0.97 && 1 / clip.gap < 45;
+  return { at: Math.min(last - 0.001, melt ? k / FPS * speed + 5e-6 : (k + 0.5) / FPS * speed - 5e-6), melt };
+}
+/** How much of the next frame is seen, as in ffmpeg's framerate filter */
+export const melted = (now, next, at) => { const k = next && next.timestamp > now.timestamp ? (at - now.timestamp) / (next.timestamp - now.timestamp) : 0; return k <= 15 / 255 ? 0 : k > 240 / 255 ? 1 : k; };
 /** The two times inside the moving logo: up to the part that is skipped, and after it */
 export const logoTimes = (A, t) => { const p = Math.max(0, (t - A.start) * A.speed); return [middle(Math.round(Math.min(p, A.skip[0]) * FPS)), middle(Math.round(Math.max(0, p - A.skip[0] + A.skip[1]) * FPS))]; };
 
@@ -234,11 +242,12 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
     for (let i = 0; i < n; i++) {
       if (stopped()) throw new Error('stopped');
       const t = i / FPS, b = rollAt(S, t), see = { image };
-      if (extra && extra.of !== b) { await extra.feed?.close(); extra = null; }
+      if (extra && extra.of !== b) { await Promise.all(extra.feeds.map(f => f.close())); extra = null; }
       if (b) {
-        const m = media[b.file];
-        if (!extra) extra = { of: b, feed: m.clip && new Feed(m.clip, function* () { for (let j = i; j / FPS < b.end; j++) yield Math.min(inside(b, m.clip, j / FPS), m.clip.end - m.clip.t0); }()) };
-        see.roll = m.clip ? await extra.feed.next() : m.pic;
+        const m = media[b.file], q = m.clip && inside(b, m.clip, t);
+        extra ??= { of: b, feeds: !q ? [] : [0, m.clip.gap].slice(0, q.melt ? 2 : 1).map(more => new Feed(m.clip, function* () { for (let j = i; j / FPS < b.end; j++) yield inside(b, m.clip, j / FPS).at + more; }())) };
+        see.roll = q ? await extra.feeds[0].next() : m.pic;
+        if (q?.melt) { const next = await extra.feeds[1].next(); see.melt = [next, melted(see.roll, next, m.clip.t0 + q.at)]; }
       } else {
         const [clip] = clipOf(clips, sourceAt(S, i)[1]);
         if (talk?.of !== clip) { await talk?.feed.close(); talk = { of: clip, feed: new Feed(clip, seen.get(clip)) }; }
@@ -260,7 +269,7 @@ export async function record(S, { clips, media = {}, image, logo: anim, sound, t
     await out.cancel().catch(() => {});
     throw e;
   } finally {
-    await Promise.all([talk?.feed, extra?.feed, ...(rows ?? [])].map(f => f?.close()));
+    await Promise.all([talk?.feed, ...(extra?.feeds ?? []), ...(rows ?? [])].map(f => f?.close()));
   }
   tick(1);
 }

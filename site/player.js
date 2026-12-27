@@ -1,6 +1,6 @@
 // The preview: the same paint() as the finished video, on a small canvas. The sound is the clock, and the frames are read a little ahead of it.
 import * as MB from '../lib/mediabunny/mediabunny.min.mjs';
-import { FPS, H, W, clipOf, inside, layersAt, load, logoTimes, middle, open, paint, rollAt, sourceAt } from './video.js';
+import { FPS, H, W, clipOf, inside, layersAt, load, logoTimes, melted, middle, open, paint, rollAt, sourceAt } from './video.js';
 
 /** The frames of a clip from one time to another. fresh(): the first one is here */
 class Reader {
@@ -100,7 +100,10 @@ export class Player {
     if (!this.clips) return false;
     const n = S.segs.reduce((s, [a, b]) => s + b - a, 0), i = Math.min(n - 1, Math.max(0, Math.floor(t * FPS + 0.01))), at = i / FPS, b = rollAt(S, at), see = { image: k => skip(k) ? null : this.shots.get(k) };
     const m = b && this.file(b);
-    if (m) see.roll = m.clip ? this.reader('extra', m.clip, Math.min(inside(b, m.clip, at), m.clip.end - m.clip.t0 - 0.001), Infinity) : m.pic;
+    if (m?.clip) {
+      const q = inside(b, m.clip, at), next = (see.roll = this.reader('extra', m.clip, q.at, Infinity)) && q.melt && this.extra.line[1];
+      if (next) see.melt = [next, melted(see.roll, next, m.clip.t0 + q.at)];
+    } else if (m) see.roll = m.pic;
     else if (this.extra) { this.extra.close(); this.extra = null; }
     const [k, f] = sourceAt(S, i), [clip, g] = clipOf(this.clips, f), end = middle(g + S.segs[k][1] - f), left = S.segs[k][1] - f;
     if (!m || left < 30) {                                                     // under a picture nobody sees the talk, until just before it comes back
