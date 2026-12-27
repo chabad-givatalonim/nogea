@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """מהפלט של הרשת (ear.py) למילים: חיפוש בכמה מסלולים במקביל, מה עוד יכול היה להיאמר בכל מקום, ובדיקה של נוסח מסוים מול הקול."""
+import math
 import re
 
 import numpy as np
 
 import lexicon
-from hebrew import norm
+from hebrew import PREFIX, norm
 
 NOT_A_WORD, RARE = 3.0, 0.15                    # כמה מפסיד מסלול עם מילה שלא קיימת בעברית, ועם מילה נדירה
 MARKS = re.compile(r"[^\w\u05D0-\u05EA'\"]+")
@@ -19,6 +20,7 @@ class Heads:
         self.pw, self.pb, self.ow, self.ob = W["h.pw.w"].T, W["h.pb"], W["h.ow.w"].T, W["h.ob"]
         self.start = [t.startswith("▁") for t in self.tok]
         self.text = [t.strip("▁") if i > 2 else "" for i, t in enumerate(self.tok)]
+        self.key = ["▁" * s + norm(t) for s, t in zip(self.start, self.text)]          # הסימן כמו שהוא נספר במשפטים הרגילים: סוף מילה ואותיות בלבד
         self.free = [i for i, t in enumerate(self.tok) if i > 2 and re.fullmatch(r"[,.?!:;…\-–—]+", t)]          # פיסוק: לא משנה מה נאמר
         self.memo, self.first = {}, {}
         for i, t in enumerate(self.tok):
@@ -56,42 +58,90 @@ def rate(word):
     return r
 
 
-def search(H, E, width=8):
-    """חיפוש בכמה מסלולים. מחזיר (הסימנים של המסלול הטוב [(סימן, פריים)], חלופות [(מילה, פריים ראשון, פריים אחרון, פער)])."""
-    hyps, other = [(0.0, (-1, 0), (), "", 0, None)], {}          # ציון, הקשר, סימנים, המילה הפתוחה, מתי התחילה, המילה שלפניה
-    for t in range(len(E)):
-        P = H.logp(E[t], [h[1] for h in hyps])
-        new, top = {}, np.argpartition(-P, 5, axis=1)[:, :5].tolist()
-        for i, (sc, ctx, seq, w, at, last) in enumerate(hyps):
-            for y in top[i]:
-                lp = float(P[i, y])
+class Usual:
+    """המשפטים שחוזרים בסרטונים ("תעקבו לעוד רעיונות מהפרשה"), כעץ של אותיות. מסלול שאומר אחד מהם מרוויח מעט על כל אות, ואם המשפט נשבר באמצע הרווח חוזר."""
+    def __init__(self, rows):
+        self.kids, self.worth, self.full, self.memo = [{}], [0.0], [False], {}
+        for text, unit in rows:
+            at = n = 0
+            for c in "▁".join(norm(w) for w in text.split()):
+                if c not in self.kids[at]:
+                    self.kids[at][c] = len(self.kids)
+                    self.kids.append({})
+                    self.worth.append(0.0)
+                    self.full.append(False)
+                at, n = self.kids[at][c], n + (c != "▁")
+                self.worth[at] = max(self.worth[at], unit * n)
+            self.full[at] = True
+        self.start = (False, 3, ())                            # לפני אות ראשונה של מילה? · כמה אותיות שימוש עוד יכולות לבוא לפני משפט · [(מקום בעץ, מה שכבר נזקף)]
+
+    def step(self, st, text):
+        """מה קורה כשנוספות האותיות האלה: (המצב החדש, כמה תלוי בהמשך, כמה נזקף עכשיו לתמיד)"""
+        r = self.memo.get((st, text))
+        if r is None:
+            (fresh, root, act), keep = st, 0.0
+            for c in text:
+                if c == "▁":
+                    if not fresh:
+                        act = tuple((self.kids[n]["▁"], had) for n, had in act if "▁" in self.kids[n])
+                        fresh, root = True, 3
+                    continue
+                new = {}
+                for n, had in act + ((0, 0.0),) * (root > 0):
+                    m = self.kids[n].get(c)
+                    if m is not None:
+                        new[m] = max(had, new.get(m, 0.0))
+                fresh, root, act = False, root - 1 if root and c in PREFIX else 0, tuple(sorted(new.items()))
+                gain = max((self.worth[m] - had for m, had in act if self.full[m]), default=0.0)
+                if gain > 0:                                   # המשפט הושלם. אותן אותיות לא נזקפות שוב למשפט ארוך יותר
+                    keep += gain
+                    act = tuple((m, max(had, self.worth[m])) for m, had in act)
+            r = self.memo[(st, text)] = ((fresh, root, act), max([self.worth[n] - had for n, had in act] + [0.0]), keep)
+        return r
+
+
+def search(H, E, usual=None, width=16, wide=10):
+    """חיפוש בכמה מסלולים, עם נטייה קלה למשפטים הרגילים (Usual). מחזיר (הסימנים של המסלול הטוב [(סימן, פריים)], חלופות [(מילה, פריים ראשון, פריים אחרון, פער)])."""
+    U = usual or Usual(())
+    # הסימנים -> ציון, מתי כל סימן, המילה הפתוחה, מתי התחילה, המילה שלפניה, איפה במשפט רגיל, וכמה מהציון תלוי בהמשך שלו
+    hyps, other = {(): (0.0, (), "", 0, None, U.start, 0.0)}, {}
+    for t, e in enumerate(E):
+        ctxs = [((-1, 0) + k[-2:])[-2:] for k in hyps]
+        row = {c: i for i, c in enumerate(dict.fromkeys(ctxs))}
+        P = H.logp(e, list(row))
+        top, new = np.argpartition(-P, wide, axis=1)[:, :wide].tolist(), {}
+        for c, (k, (sc, ts, w, at, last, st, up)) in zip(ctxs, hyps.items()):
+            for y in top[row[c]]:
+                lp = float(P[row[c], y])
                 if lp < -8:
                     continue
                 if y in (0, 2):
-                    c = (sc + lp, ctx, seq, w, at, last)
-                elif H.start[y] or not seq:
-                    c = (sc + lp + (rate(w) if w else 0.0), (ctx[1], y), seq + ((y, t),), H.text[y], t, (w, at, seq[-1][1]) if w else last)
+                    q, h = k, (sc + lp, ts, w, at, last, st, up)
                 else:
-                    c = (sc + lp, (ctx[1], y), seq + ((y, t),), w + H.text[y], at, last)
-                k = tuple(q for q, _ in c[2])
-                o = new.get(k)
-                if o is None:
-                    new[k] = c
-                else:
-                    a, b = (o, c) if o[0] >= c[0] else (c, o)
-                    new[k] = (float(np.logaddexp(a[0], b[0])),) + a[1:]
-        hyps = sorted(new.values(), key=lambda h: -h[0])[:width]
-        best = hyps[0][0]
-        hyps = [h for h in hyps if h[0] > best - 12]
-        for h in hyps:                                         # כל מילה שמסלול חי סיים, וכמה הוא רחוק מהטוב
-            if h[5] and best - h[0] < other.get(h[5], 99):
-                other[h[5]] = best - h[0]
-    end = max(hyps, key=lambda h: h[0] + (rate(h[3]) if h[3] else 0.0))
-    for h in hyps:
-        if h[3]:
-            q = (h[3], h[4], h[2][-1][1])
-            other[q] = min(other.get(q, 99), max(0.0, end[0] - h[0]))
-    return end[2], [(w, a, b, g) for (w, a, b), g in other.items()]
+                    go, hope, keep = U.step(st, H.key[y])
+                    q, s = k + (y,), sc + lp + keep + hope - up
+                    if H.start[y] or not k:
+                        h = (s + (rate(w) if w else 0.0), ts + (t,), H.text[y], t, (w, at, ts[-1]) if w else last, go, hope)
+                    else:
+                        h = (s, ts + (t,), w + H.text[y], at, last, go, hope)
+                o = new.get(q)
+                if o:
+                    a, b = (o, h) if o[0] >= h[0] else (h, o)
+                    h = (a[0] + math.log1p(math.exp(b[0] - a[0])),) + a[1:]
+                new[q] = h
+        order = sorted(new, key=lambda k: -new[k][0])
+        sure = sorted(new, key=lambda k: new[k][6] - new[k][0])          # מסלול שרק מקווה למשפט רגיל לא דוחק החוצה מסלול שנשמע טוב ממנו
+        best = new[order[0]][0]
+        hyps = {k: new[k] for k in dict.fromkeys(order[:width] + sure[:width]) if new[k][0] > best - 12}
+        for h in hyps.values():                                # כל מילה שמסלול חי סיים, וכמה הוא רחוק מהטוב
+            if h[4] and best - h[0] < other.get(h[4], 99):
+                other[h[4]] = best - h[0]
+    end = max(hyps, key=lambda k: hyps[k][0] - hyps[k][6] + (rate(hyps[k][2]) if hyps[k][2] else 0.0))
+    for h in hyps.values():
+        if h[2]:
+            q = (h[2], h[3], h[1][-1])
+            other[q] = min(other.get(q, 99), max(0.0, hyps[end][0] - hyps[end][6] - h[0] + h[6]))
+    return list(zip(end, hyps[end][1])), [(w, a, b, g) for (w, a, b), g in other.items()]
 
 
 def words_of(H, seq):

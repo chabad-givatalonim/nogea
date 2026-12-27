@@ -155,7 +155,7 @@ def main():
     say("load", 0)
     t0 = time.time()
     W, vocab = ear.load(KIT / "ear.bin")
-    net, H = ear.Net(W), hear.Heads(W, vocab)
+    net, H, usual = ear.Net(W), hear.Heads(W, vocab), hear.Usual(lexicon.usual())
     x = resample16(work / "voice_raw.wav")
     islands = [i[:2] for i in read_json(work / "islands.json")["islands"]]
     cut, done = windows(x), []
@@ -167,7 +167,7 @@ def main():
     def listen(c):
         E = sound(*c)
         a, b = c
-        r = hear.search(H, E)
+        r = hear.search(H, E, usual)
         done.append(b - a)
         say("full", sum(done) / total)
         return E, r
